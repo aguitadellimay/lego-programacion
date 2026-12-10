@@ -1179,10 +1179,11 @@
   class RepeticionesModule {
     constructor() {
       this.currentGrade = 1;
-      // Vistas: 'welcome' | 'concept' | 'exercises' | 'arena_intro' | 'arena_select' | 'arena_play'
+      // Vistas: 'welcome' | 'concept' | 'exercises' | 'arena_intro' | 'arena_select' | 'arena_play' | 'pruebas_intro' | 'pruebas_play'
       this.currentView = 'welcome';
       this.currentExerciseIdx = 0; // 0..8 (Ejercicios guiados 1 a 9)
       this.currentArenaIdx = 0; // 0..19 (Arena de Ejercicios 1 a 20)
+      this.customPruebaConsigna = null; // Consigna activa administrada por el docente para el Módulo de Pruebas
 
       // Lista de bloques en el algoritmo del estudiante:
       // - { id, type: 'repeat', times: 0..10, action: 'right'|null, children: [...] }
@@ -1219,12 +1220,14 @@
       this.completedByGrade = { 1: new Set(), 2: new Set(), 3: new Set(), 4: new Set(), 5: new Set() };
       // Progreso de la Arena de Ejercicios (Set de IDs 1..20 completados)
       this.arenaCompleted = new Set();
+      // Progreso del Módulo de Pruebas (Set de IDs de consignas completadas)
+      this.pruebasCompleted = new Set();
       this.loadProgress();
     }
 
     txt(str) {
       if (!str) return '';
-      if (this.isAnyArenaView()) return String(str);
+      if (this.isAnyArenaView() || this.isAnyPruebasView()) return String(str);
       return this.currentGrade === 1 ? String(str).toUpperCase() : String(str);
     }
 
@@ -1298,6 +1301,7 @@
     loadProgress() {
       this.completedByGrade = { 1: new Set(), 2: new Set(), 3: new Set(), 4: new Set(), 5: new Set() };
       this.arenaCompleted = new Set();
+      this.pruebasCompleted = new Set();
       try {
         const raw = localStorage.getItem('lego_repeticiones_module_progress');
         if (raw) {
@@ -1321,6 +1325,17 @@
           }
         }
       } catch (e) {}
+      try {
+        const rawPruebas = localStorage.getItem('lego_repeticiones_pruebas_progress');
+        if (rawPruebas) {
+          const parsedPruebas = JSON.parse(rawPruebas);
+          if (Array.isArray(parsedPruebas)) {
+            parsedPruebas.forEach((id) => {
+              if (typeof id === 'string' && id) this.pruebasCompleted.add(id);
+            });
+          }
+        }
+      } catch (e) {}
     }
 
     saveProgress() {
@@ -1334,6 +1349,9 @@
       try {
         localStorage.setItem('lego_repeticiones_arena_progress', JSON.stringify(Array.from(this.arenaCompleted || [])));
       } catch (e) {}
+      try {
+        localStorage.setItem('lego_repeticiones_pruebas_progress', JSON.stringify(Array.from(this.pruebasCompleted || [])));
+      } catch (e) {}
     }
 
     getArenaExercises() {
@@ -1346,12 +1364,88 @@
       return [];
     }
 
+    getPruebasConsignas() {
+      if (typeof global !== 'undefined' && Array.isArray(global.REPETICIONES_PRUEBAS_CONSIGNAS)) {
+        return global.REPETICIONES_PRUEBAS_CONSIGNAS;
+      }
+      if (typeof window !== 'undefined' && Array.isArray(window.REPETICIONES_PRUEBAS_CONSIGNAS)) {
+        return window.REPETICIONES_PRUEBAS_CONSIGNAS;
+      }
+      return [];
+    }
+
+    getActivePruebaConsigna() {
+      if (this.customPruebaConsigna) return this.customPruebaConsigna;
+      const list = this.getPruebasConsignas();
+      if (list.length > 0) return list[0];
+      return {
+        id: 'default_prueba',
+        teacherTag: 'CONSIGNA DEL DOCENTE',
+        title: 'DESAFÍO: CONSTRUÍ UNA ESCALERA NAVIDEÑA',
+        description: 'Programá a Bity utilizando el bloque REPETIR.',
+        cols: 5,
+        rows: 5,
+        start: { x: 0, y: 4 },
+        grid: Array.from({ length: 5 }, () => Array(5).fill(0)),
+        targetPaint: {},
+        gifts: [],
+        requireRepeat: true,
+        allowNestedRepeat: true,
+        requireCleanOthers: true,
+        hideTargetOverlays: true,
+        hints: []
+      };
+    }
+
+    setPruebaConsigna(consignaOrId) {
+      this.stopExecution();
+      const normalizer = (typeof global !== 'undefined' && global.normalizePruebaConsigna)
+        || (typeof window !== 'undefined' && window.normalizePruebaConsigna);
+      if (typeof consignaOrId === 'string') {
+        const found = this.getPruebasConsignas().find(c => c.id === consignaOrId);
+        if (found) {
+          this.customPruebaConsigna = normalizer ? normalizer(found) : found;
+        }
+      } else if (consignaOrId && typeof consignaOrId === 'object') {
+        this.customPruebaConsigna = normalizer ? normalizer(consignaOrId) : consignaOrId;
+      }
+      if (this.isPruebasMode()) {
+        this.loadPruebaConsigna(true);
+      }
+      return this.getActivePruebaConsigna();
+    }
+
     isArenaMode() {
       return this.currentView === 'arena_play';
     }
 
     isAnyArenaView() {
       return this.currentView === 'arena_intro' || this.currentView === 'arena_select' || this.currentView === 'arena_play';
+    }
+
+    isPruebasMode() {
+      return this.currentView === 'pruebas_play';
+    }
+
+    isAnyPruebasView() {
+      return this.currentView === 'pruebas_intro' || this.currentView === 'pruebas_play';
+    }
+
+    hasFullActionBlocks() {
+      return this.isArenaMode() || this.isPruebasMode();
+    }
+
+    getActionDef(actionId) {
+      const base = REP_ACTION_DEFS[actionId];
+      if (!base) return null;
+      if (actionId === 'grab_gift' && this.isAnyPruebasView()) {
+        return {
+          ...base,
+          label: 'AGARRAR REGALO',
+          shortLabel: 'REGALO'
+        };
+      }
+      return base;
     }
 
     getExercisesForCurrentGrade() {
@@ -1363,8 +1457,38 @@
         const arenaList = this.getArenaExercises();
         return arenaList[this.currentArenaIdx] || arenaList[0];
       }
+      if (this.isPruebasMode()) {
+        return this.getActivePruebaConsigna();
+      }
       const list = this.getExercisesForCurrentGrade();
       return list[this.currentExerciseIdx] || list[0];
+    }
+
+    openPruebas(viewName = 'pruebas_intro') {
+      this.stopExecution();
+      this.loadProgress();
+      this.currentView = viewName || 'pruebas_intro';
+      this.playSound('pop');
+      if (this.currentView === 'pruebas_play') {
+        this.loadPruebaConsigna(false);
+      }
+      this.render();
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo(0, 0);
+      }
+    }
+
+    loadPruebaConsigna(shouldRender = true) {
+      this.stopExecution();
+      this.currentView = 'pruebas_play';
+      const ex = this.getActivePruebaConsigna();
+      this.blocks = [];
+      this.focusedRepeatId = null;
+      this.revealedHintsCount = 0;
+      this.resetRuntimeState(ex);
+      if (shouldRender) {
+        this.render();
+      }
     }
 
     openArena(viewName = 'arena_intro') {
@@ -1476,6 +1600,8 @@
         this.loadExercise(this.currentExerciseIdx, false);
       } else if (viewName === 'arena_play') {
         this.loadArenaExercise(this.currentArenaIdx, false);
+      } else if (viewName === 'pruebas_play') {
+        this.loadPruebaConsigna(false);
       }
       this.render();
       if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
@@ -1486,6 +1612,14 @@
     handleBackButton() {
       this.stopExecution();
       this.playSound('click');
+      if (this.currentView === 'pruebas_play') {
+        this.goToView('pruebas_intro');
+        return;
+      }
+      if (this.currentView === 'pruebas_intro') {
+        this.goToView('welcome');
+        return;
+      }
       if (this.currentView === 'arena_play') {
         this.goToView('arena_select');
         return;
@@ -1800,7 +1934,7 @@
           this.normalizeRepeatBlock(repBlock);
           const hasNestedChild = repBlock.children.some(c => c.type === 'repeat');
           const ex = this.getCurrentExercise();
-          const isMultiChildContext = this.isArenaMode() || hasNestedChild || !!(ex && (ex.allowNestedRepeat || ex.requireNestedRepeat));
+          const isMultiChildContext = this.hasFullActionBlocks() || hasNestedChild || !!(ex && (ex.allowNestedRepeat || ex.requireNestedRepeat));
 
           if (!isMultiChildContext && repBlock.children.length <= 1) {
             repBlock.children = [{
@@ -1837,7 +1971,7 @@
               dir: dir
             });
             lastBlock.action = dir;
-            if (!this.isArenaMode()) {
+            if (!this.hasFullActionBlocks()) {
               this.focusedRepeatId = null;
             }
             this.playSound('pop');
@@ -2444,10 +2578,11 @@
       this.isAnimatingStep = true;
 
       // ========================================================
-      // A. EJECUCIÓN DE BLOQUES DE ACCIÓN (PINTAR ROJO, PINTAR NEGRO, AGARRAR OBSEQUIO)
+      // A. EJECUCIÓN DE BLOQUES DE ACCIÓN (PINTAR ROJO, PINTAR NEGRO, AGARRAR REGALO/OBSEQUIO)
       // ========================================================
       if (stepObj.stepType === 'action' && REP_ACTION_DEFS[stepObj.action]) {
-        const actionDef = REP_ACTION_DEFS[stepObj.action];
+        const actionDef = this.getActionDef(stepObj.action) || REP_ACTION_DEFS[stepObj.action];
+        const grabLabel = this.isPruebasMode() ? 'AGARRAR REGALO' : 'AGARRAR OBSEQUIO';
         this.updateCodeHighlightDOM();
         this.updateStatusAndFeedbackDOM();
 
@@ -2463,7 +2598,7 @@
             this.isAnimatingStep = false;
             this.updateStatusAndFeedbackDOM();
             if (typeof onDone === 'function') onDone('continue');
-          }, 190);
+          }, 210);
           return;
         }
 
@@ -2477,8 +2612,8 @@
             this.execMode = 'error';
             this.feedback = {
               type: 'error',
-              title: '¡Todavía no llegaste al obsequio!',
-              detail: 'Bity ejecutó AGARRAR OBSEQUIO, pero en esta casilla no hay ningún regalo. Revisá cuántos pasos debe avanzar antes de agarrarlo.'
+              title: this.isPruebasMode() ? '¡Todavía no llegaste al regalo!' : '¡Todavía no llegaste al obsequio!',
+              detail: `Bity ejecutó ${grabLabel}, pero en esta casilla no hay ningún regalo. Revisá cuántos pasos debe avanzar antes de recogerlo.`
             };
             this.playSound('error');
             this.updateStatusAndFeedbackDOM();
@@ -2493,8 +2628,8 @@
             this.execMode = 'error';
             this.feedback = {
               type: 'error',
-              title: '¡Ese obsequio ya fue recogido!',
-              detail: 'Bity ya agarró el obsequio de esta casilla. No hace falta ejecutar AGARRAR OBSEQUIO dos veces en el mismo lugar.'
+              title: '¡Ese regalo ya fue recogido!',
+              detail: `Bity ya agarró el regalo de esta casilla. No hace falta ejecutar ${grabLabel} dos veces en el mismo lugar.`
             };
             this.playSound('error');
             this.updateStatusAndFeedbackDOM();
@@ -2510,7 +2645,7 @@
             this.isAnimatingStep = false;
             this.updateStatusAndFeedbackDOM();
             if (typeof onDone === 'function') onDone('continue');
-          }, 210);
+          }, 240);
           return;
         }
       }
@@ -2559,7 +2694,7 @@
       this.bityPos = { x: nx, y: ny };
 
       // En ejercicios guiados (collectibles pasivos al caminar)
-      if (!this.isArenaMode() && Array.isArray(ex.collectibles)) {
+      if (!this.hasFullActionBlocks() && Array.isArray(ex.collectibles)) {
         const cItem = ex.collectibles.find(item => item.x === nx && item.y === ny);
         if (cItem) {
           const key = `${nx},${ny}`;
@@ -2582,9 +2717,23 @@
     paintCellDOM(x, y, color) {
       const cell = document.querySelector(`#rep-grid-board-mount .ex-grid-cell[data-x="${x}"][data-y="${y}"]`);
       if (!cell) return;
-      cell.classList.remove('arena-painted-red', 'arena-painted-black', 'arena-paint-splash');
+      cell.classList.remove('arena-painted-red', 'arena-painted-black', 'arena-paint-splash', 'rep-painting-transition');
       void cell.offsetWidth;
-      cell.classList.add(color === 'red' ? 'arena-painted-red' : 'arena-painted-black', 'arena-paint-splash');
+      cell.classList.add(
+        color === 'red' ? 'arena-painted-red' : 'arena-painted-black',
+        'arena-paint-splash',
+        'rep-painting-transition'
+      );
+      const oldFx = cell.querySelector('.rep-paint-brush-fx');
+      if (oldFx) oldFx.remove();
+      const fx = document.createElement('span');
+      fx.className = 'rep-paint-brush-fx';
+      fx.setAttribute('aria-hidden', 'true');
+      fx.textContent = color === 'red' ? '🖌️🟥' : '🖌️⬛';
+      cell.appendChild(fx);
+      setTimeout(() => {
+        if (fx && fx.parentNode) fx.remove();
+      }, 360);
     }
 
     markArenaGiftGrabbedDOM(x, y) {
@@ -2593,9 +2742,23 @@
       const giftEl = cell.querySelector('.arena-cell-gift-icon');
       if (giftEl) {
         giftEl.classList.add('arena-gift-grabbed');
+        const sparkle = document.createElement('span');
+        sparkle.className = 'rep-gift-sparkle-fx';
+        sparkle.setAttribute('aria-hidden', 'true');
+        sparkle.textContent = '✨⭐✨';
+        cell.appendChild(sparkle);
         setTimeout(() => {
           if (giftEl && giftEl.parentNode) giftEl.remove();
-        }, 220);
+          if (sparkle && sparkle.parentNode) sparkle.remove();
+        }, 360);
+      }
+      const sprite = cell.querySelector('.ex-bity-sprite');
+      if (sprite) {
+        sprite.innerHTML = this.getBitySvgMarkup('celebrating');
+        sprite.classList.add('bity-joy-bounce');
+        setTimeout(() => {
+          sprite.classList.remove('bity-joy-bounce');
+        }, 420);
       }
     }
 
@@ -2612,6 +2775,10 @@
     evaluateFinalResult() {
       if (this.isArenaMode()) {
         this.evaluateArenaResult();
+        return;
+      }
+      if (this.isPruebasMode()) {
+        this.evaluatePruebasResult();
         return;
       }
 
@@ -2864,6 +3031,135 @@
       this.updateStatusAndFeedbackDOM();
     }
 
+    // Validación integral del MÓDULO DE PRUEBAS (sin revelar código de solución)
+    evaluatePruebasResult() {
+      this.stopExecution();
+      const ex = this.getCurrentExercise();
+      const hasZeroRepeatBlock = this.blocks.some(b => b.type === 'repeat' && (parseInt(b.times, 10) || 0) === 0);
+
+      if (this.expandedSteps.length === 0 && hasZeroRepeatBlock) {
+        this.execMode = 'idle';
+        this.playSound('click');
+        this.feedback = {
+          type: 'error',
+          title: 'El bloque REPETIR tiene el valor 0 (0 instrucciones ejecutadas).',
+          detail: 'Usá el botón «＋» dentro del bloque REPETIR para indicar cuántas veces querés repetir la secuencia.'
+        };
+        this.updateCodeHighlightDOM();
+        this.updateStatusAndFeedbackDOM();
+        return;
+      }
+
+      // 1. Verificar casillas rojas, negras y casillas que debían quedar sin pintar
+      const targetPaint = ex.targetPaint || {};
+      const targetKeys = Object.keys(targetPaint);
+      let missingRed = 0;
+      let missingBlack = 0;
+      let wrongColorCount = 0;
+      let extraPaintedCount = 0;
+
+      targetKeys.forEach((key) => {
+        const expected = targetPaint[key];
+        const actual = this.paintedCells.get(key);
+        if (!actual) {
+          if (expected === 'red') missingRed++;
+          else if (expected === 'black') missingBlack++;
+        } else if (actual !== expected) {
+          wrongColorCount++;
+        }
+      });
+
+      if (ex.requireCleanOthers !== false) {
+        this.paintedCells.forEach((actualColor, key) => {
+          if (!Object.prototype.hasOwnProperty.call(targetPaint, key)) {
+            extraPaintedCount++;
+          }
+        });
+      }
+
+      const paintOk = (missingRed === 0 && missingBlack === 0 && wrongColorCount === 0 && extraPaintedCount === 0);
+
+      // 2. Verificar regalos recogidos con AGARRAR REGALO
+      const totalGifts = Array.isArray(ex.gifts) ? ex.gifts.length : 0;
+      const grabbedGifts = this.grabbedGiftKeys ? this.grabbedGiftKeys.size : 0;
+      const giftsOk = (grabbedGifts >= totalGifts);
+
+      // 3. Verificar meta o posición final de Bity si la consigna lo solicita
+      const goalOk = (!ex.requireGoal || !ex.goal)
+        ? true
+        : (this.bityPos.x === ex.goal.x && this.bityPos.y === ex.goal.y);
+
+      const finalPosOk = (!ex.expectedFinalPos)
+        ? true
+        : (this.bityPos.x === ex.expectedFinalPos.x && this.bityPos.y === ex.expectedFinalPos.y);
+
+      // 4. Verificar uso obligatorio del bloque REPETIR (y anidado si aplica)
+      const repeatStepsExecuted = this.expandedSteps.filter(s => s.blockType === 'repeat' && s.totalIter >= 2).length;
+      const nestedStepsExecuted = this.expandedSteps.filter(s => !!s.innerRepeatId && s.totalIter >= 2 && s.innerTotalIter >= 1).length;
+      const minRequiredRepeatSteps = Number.isFinite(Number(ex.minRepeatExecSteps)) ? Number(ex.minRepeatExecSteps) : 2;
+      const usedRepeatEffectively = (!ex.requireRepeat || repeatStepsExecuted >= minRequiredRepeatSteps);
+      const usedNestedEffectively = (!ex.requireNestedRepeat || nestedStepsExecuted > 0);
+
+      if (paintOk && giftsOk && goalOk && finalPosOk && usedRepeatEffectively && usedNestedEffectively) {
+        this.execMode = 'won';
+        this.pruebasCompleted.add(ex.id);
+        this.saveProgress();
+        this.playSound('victory');
+
+        const usedBlocksCount = this.blocks.length;
+        const totalExecSteps = this.expandedSteps.length;
+
+        this.feedback = {
+          type: 'won',
+          title: ex.victoryMsg || '¡EXCELENTE TRABAJO!',
+          detail: `${ex.victoryDetail || '¡Resolviste el desafío utilizando REPETIR!'} (${usedBlocksCount} ${usedBlocksCount === 1 ? 'bloque' : 'bloques'} · ${totalExecSteps} instrucciones ejecutadas).`
+        };
+
+        const bityCell = document.querySelector(`#rep-grid-board-mount .ex-grid-cell[data-x="${this.bityPos.x}"][data-y="${this.bityPos.y}"]`);
+        const sprite = bityCell ? bityCell.querySelector('.ex-bity-sprite') : null;
+        if (sprite) {
+          sprite.innerHTML = this.getBitySvgMarkup('celebrating');
+          sprite.classList.add('bity-spin-celebration');
+        }
+        this.updateSolvedTabsDOM();
+      } else {
+        this.execMode = 'error';
+        this.playSound('error');
+
+        const observations = [];
+        if (missingRed > 0 || missingBlack > 0) {
+          observations.push('faltan pintar algunas casillas del dibujo');
+        }
+        if (wrongColorCount > 0) {
+          observations.push('hay casillas pintadas con un color distinto al pedido');
+        }
+        if (extraPaintedCount > 0) {
+          observations.push('se pintaron casillas que debían permanecer sin pintar');
+        }
+        if (!giftsOk) {
+          observations.push('todavía falta recoger el regalo en su casilla con AGARRAR REGALO');
+        }
+        if (!goalOk || !finalPosOk) {
+          observations.push('Bity no quedó en la posición final esperada');
+        }
+        if (paintOk && giftsOk && goalOk && finalPosOk && !usedNestedEffectively) {
+          observations.push('necesitás resolver el patrón usando un bloque REPETIR dentro de otro bloque REPETIR');
+        } else if (paintOk && giftsOk && goalOk && finalPosOk && !usedRepeatEffectively) {
+          observations.push('cumpliste el recorrido pero debés organizar las acciones repetidas usando el bloque REPETIR');
+        }
+
+        const gentleHint = observations.length > 0 ? ` Pista general: ${observations.join('; ')}.` : '';
+        this.feedback = {
+          type: 'error',
+          title: ex.almostTitle || '¡MUY BIEN! YA CASI LO CONSEGUÍS.',
+          detail: `${ex.almostDetail || 'Todavía hay algunos detalles que necesitás revisar. ¡Volvé a intentarlo!'}${gentleHint}`
+        };
+      }
+
+      this.updateCodeHighlightDOM();
+      this.updateStatusAndFeedbackDOM();
+    }
+
     goToNextExercise() {
       if (this.isArenaMode()) {
         const arenaList = this.getArenaExercises();
@@ -3004,6 +3300,11 @@
         arenaObjMount.innerHTML = this.renderArenaObjectivesInner(this.getCurrentExercise());
       }
 
+      const pruebasObjMount = document.getElementById('pruebas-live-objectives-mount');
+      if (pruebasObjMount && this.isPruebasMode()) {
+        pruebasObjMount.innerHTML = this.renderPruebasObjectivesInner(this.getCurrentExercise());
+      }
+
       const isBusy = (this.isAnimatingStep || this.execMode === 'running');
       const btnRunAll = document.getElementById('btn-rep-run-all');
       if (btnRunAll) btnRunAll.disabled = isBusy;
@@ -3017,6 +3318,14 @@
     }
 
     updateSolvedTabsDOM() {
+      if (this.isPruebasMode()) {
+        const totalPruebas = this.getPruebasConsignas().length || 1;
+        const progBadge = document.getElementById('rep-top-progress-count');
+        if (progBadge) {
+          progBadge.textContent = `${this.pruebasCompleted.size} / ${totalPruebas}`;
+        }
+        return;
+      }
       if (this.isArenaMode()) {
         const totalArena = this.getArenaExercises().length || 20;
         const progBadge = document.getElementById('rep-top-progress-count');
@@ -3070,7 +3379,7 @@
       else if (dir === 'down') startTransform = 'translateY(-100%)';
       else if (dir === 'up') startTransform = 'translateY(100%)';
 
-      sprite.className = `ex-bity-sprite facing-${dir}`;
+      sprite.className = `ex-bity-sprite facing-${dir} bity-walking`;
       sprite.style.transition = 'none';
       sprite.style.transform = startTransform;
 
@@ -3084,6 +3393,11 @@
         if (sprite) {
           sprite.style.transition = '';
           sprite.style.transform = '';
+          sprite.classList.remove('bity-walking');
+          sprite.classList.add('bity-stop-settle');
+          setTimeout(() => {
+            if (sprite) sprite.classList.remove('bity-stop-settle');
+          }, 220);
         }
         if (typeof callback === 'function') callback();
       }, 225);
@@ -3121,14 +3435,18 @@
         mainContent = this.renderArenaSelectView();
       } else if (this.currentView === 'arena_play') {
         mainContent = this.renderArenaPlayView();
+      } else if (this.currentView === 'pruebas_intro') {
+        mainContent = this.renderPruebasIntroView();
+      } else if (this.currentView === 'pruebas_play') {
+        mainContent = this.renderPruebasPlayView();
       } else {
         mainContent = this.renderExercisesView();
       }
 
-      const uppercaseCls = (!this.isAnyArenaView() && this.currentGrade === 1) ? 'rep-grade-1-uppercase' : '';
+      const uppercaseCls = (!this.isAnyArenaView() && !this.isAnyPruebasView() && this.currentGrade === 1) ? 'rep-grade-1-uppercase' : '';
 
       mount.innerHTML = `
-        <div class="rep-app-container ${uppercaseCls} ${this.isAnyArenaView() ? 'rep-arena-active' : ''}">
+        <div class="rep-app-container ${uppercaseCls} ${this.isAnyArenaView() ? 'rep-arena-active' : ''} ${this.isAnyPruebasView() ? 'rep-pruebas-active' : ''}">
           ${this.renderTopBar()}
           <main class="rep-main-body">
             ${mainContent}
@@ -3139,17 +3457,27 @@
 
     renderTopBar() {
       const inArena = this.isAnyArenaView();
+      const inPruebas = this.isAnyPruebasView();
+      const isSpecialSpace = inArena || inPruebas;
       const doneSet = this.completedByGrade[this.currentGrade] || new Set();
       const totalExCount = this.getExercisesForCurrentGrade().length;
       const arenaTotal = this.getArenaExercises().length || 20;
 
-      const backLabel = this.currentView === 'welcome'
-        ? this.txt('Menú Principal')
-        : (this.currentView === 'arena_play'
-          ? 'Desafíos Arena'
-          : (this.currentView === 'arena_select' || this.currentView === 'arena_intro'
-            ? 'Volver a Repeticiones'
-            : this.txt('Atrás')));
+      let backLabel = this.txt('Atrás');
+      if (this.currentView === 'welcome') backLabel = this.txt('Menú Principal');
+      else if (this.currentView === 'arena_play') backLabel = 'Desafíos Arena';
+      else if (this.currentView === 'pruebas_play') backLabel = 'Presentación Pruebas';
+      else if (this.currentView === 'arena_select' || this.currentView === 'arena_intro' || this.currentView === 'pruebas_intro') backLabel = 'Volver a Repeticiones';
+
+      let kickerText = this.txt('INFORMÁTICA MÁGICA • PROGRAMACIÓN CON BLOQUES');
+      let titleText = `🔁 ${this.txt('MÓDULO: REPETICIONES')}`;
+      if (inArena) {
+        kickerText = 'MÓDULO REPETICIONES • PRÁCTICA DEL BLOQUE REPETIR';
+        titleText = '🏟️ ARENA DE EJERCICIOS';
+      } else if (inPruebas) {
+        kickerText = 'MÓDULO REPETICIONES • ESPACIO DE PRÁCTICA Y EVALUACIÓN';
+        titleText = '🧪 MÓDULO DE PRUEBAS';
+      }
 
       return `
         <header class="rep-topbar">
@@ -3159,8 +3487,8 @@
               <span>${backLabel}</span>
             </button>
             <div class="rep-title-box">
-              <span class="rep-kicker">🎄 ${inArena ? 'MÓDULO REPETICIONES • PRÁCTICA DEL BLOQUE REPETIR' : this.txt('INFORMÁTICA MÁGICA • PROGRAMACIÓN CON BLOQUES')}</span>
-              <h1 class="rep-main-title">${inArena ? '🏟️ ARENA DE EJERCICIOS' : `🔁 ${this.txt('MÓDULO: REPETICIONES')}`}</h1>
+              <span class="rep-kicker">🎄 ${kickerText}</span>
+              <h1 class="rep-main-title">${titleText}</h1>
             </div>
           </div>
 
@@ -3186,10 +3514,16 @@
               onclick="window.repeticionesModule.openArena('arena_intro')">
               <span>🏟️</span> <span>ARENA DE EJERCICIOS (${arenaTotal})</span>
             </button>
+            <button type="button"
+              id="btn-rep-nav-pruebas"
+              class="btn-rep-stage-nav btn-rep-stage-pruebas ${inPruebas ? 'active' : ''}"
+              onclick="window.repeticionesModule.openPruebas('pruebas_intro')">
+              <span>🧪</span> <span>MÓDULO DE PRUEBAS</span>
+            </button>
           </div>
 
           <div class="rep-topbar-right">
-            ${!inArena ? `
+            ${!isSpecialSpace ? `
               <div class="rep-grade-pills-bar" role="group" aria-label="Seleccionar grado escolar">
                 <span class="rep-grade-lbl">🎒 ${this.txt('Grado')}:</span>
                 ${[1, 2, 3, 4, 5].map(g => `
@@ -3200,18 +3534,20 @@
                   </button>
                 `).join('')}
               </div>
-            ` : `
+            ` : (inArena ? `
               <button type="button"
                 class="btn-arena-topbar-map"
                 onclick="window.repeticionesModule.goToView('arena_select')">
                 <span>📋</span> <span>Ver 20 desafíos</span>
               </button>
-            `}
+            ` : `
+              <span class="pruebas-topbar-badge">📝 Consigna activa</span>
+            `)}
 
-            <div class="rep-progress-badge ${inArena ? 'arena-progress-pill' : ''}"
-              title="${inArena ? 'Desafíos completados en la Arena de Ejercicios' : this.txt('Ejercicios completados en este grado')}">
-              <span>${inArena ? '🏆' : '⭐'}</span>
-              <span id="rep-top-progress-count">${inArena ? `${this.arenaCompleted.size} / ${arenaTotal}` : `${doneSet.size} / ${totalExCount}`}</span>
+            <div class="rep-progress-badge ${inArena ? 'arena-progress-pill' : ''} ${inPruebas ? 'pruebas-progress-pill' : ''}"
+              title="${inArena ? 'Desafíos completados en la Arena de Ejercicios' : (inPruebas ? 'Consignas completadas en el Módulo de Pruebas' : this.txt('Ejercicios completados en este grado'))}">
+              <span>${inArena ? '🏆' : (inPruebas ? '🧪' : '⭐')}</span>
+              <span id="rep-top-progress-count">${inArena ? `${this.arenaCompleted.size} / ${arenaTotal}` : (inPruebas ? `${this.pruebasCompleted.size} / ${this.getPruebasConsignas().length || 1}` : `${doneSet.size} / ${totalExCount}`)}</span>
             </div>
           </div>
         </header>
@@ -3274,9 +3610,399 @@
                 <span>🏟️</span>
                 <span>ARENA DE EJERCICIOS (${this.arenaCompleted.size}/${arenaTotal})</span>
               </button>
+
+              <button type="button"
+                id="btn-rep-welcome-pruebas"
+                class="btn-rep-pruebas-entry"
+                onclick="window.repeticionesModule.openPruebas('pruebas_intro')">
+                <span>🧪</span>
+                <span>MÓDULO DE PRUEBAS</span>
+              </button>
             </div>
           </div>
         </section>
+      `;
+    }
+
+    // ------------------------------------------------------------
+    // VISTA MÓDULO DE PRUEBAS 1: PRESENTACIÓN DE LA SECCIÓN
+    // ------------------------------------------------------------
+    renderPruebasIntroView() {
+      return `
+        <section class="pruebas-intro-section">
+          <div class="pruebas-intro-card">
+            <div class="rep-welcome-decor" aria-hidden="true">🎄 🧪 ⭐ 🎁 ⭐ 🧪 🎄</div>
+
+            <div class="rep-welcome-bity-stage">
+              ${this.getBitySvgMarkup('happy')}
+            </div>
+
+            <span class="pruebas-intro-badge">🧪 PRÁCTICA Y EVALUACIÓN • MÓDULO REPETICIONES</span>
+            <h2 class="pruebas-intro-title">¡BIENVENIDO AL MÓDULO DE PRUEBAS!</h2>
+
+            <div class="pruebas-intro-speech">
+              <p class="pruebas-intro-lead">¡Llegó el momento de demostrar lo que aprendiste!</p>
+              <p>Leé atentamente la consigna que te propone tu docente, pensá cómo resolverla y programá a Bity utilizando los bloques disponibles.</p>
+              <p class="pruebas-intro-encourage">¡Podés probar tu programa todas las veces que necesites!</p>
+            </div>
+
+            <div class="pruebas-tools-preview">
+              <span class="pruebas-tools-label">🧰 BLOQUES QUE TENDRÁS DISPONIBLES EN TU ESPACIO DE TRABAJO:</span>
+              <div class="pruebas-tools-chips">
+                <span class="pruebas-tool-chip chip-move">⬆️⬇️➡️⬅️ Movimientos</span>
+                <span class="pruebas-tool-chip chip-red">🟥 PINTAR ROJO</span>
+                <span class="pruebas-tool-chip chip-black">⬛ PINTAR NEGRO</span>
+                <span class="pruebas-tool-chip chip-gift">🎁 AGARRAR REGALO</span>
+                <span class="pruebas-tool-chip chip-repeat">🔁 REPETIR N VECES</span>
+              </div>
+            </div>
+
+            <div class="pruebas-intro-actions">
+              <button type="button"
+                id="btn-pruebas-start"
+                class="btn-pruebas-start-main"
+                onclick="window.repeticionesModule.openPruebas('pruebas_play')">
+                <span>🚀</span>
+                <span>COMENZAR</span>
+              </button>
+
+              <button type="button"
+                class="btn-ex-secondary btn-ex-reset"
+                onclick="window.repeticionesModule.goToView('welcome')">
+                <span>⬅️</span>
+                <span>Volver a REPETICIONES</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    // ------------------------------------------------------------
+    // VISTA MÓDULO DE PRUEBAS 2: PANTALLA PRINCIPAL DE TRABAJO (3 SECTORES)
+    // ------------------------------------------------------------
+    renderPruebasPlayView() {
+      const ex = this.getCurrentExercise();
+      const isDone = this.pruebasCompleted.has(ex.id);
+      const isBusy = (this.isAnimatingStep || this.execMode === 'running');
+      const moveKeys = ['up', 'down', 'right', 'left'];
+      const actionKeys = ['paint_red', 'paint_black', 'grab_gift'];
+      const topLevelRepeatBlocks = this.blocks.filter(b => b.type === 'repeat');
+      const canAddNestedHere = (ex.allowNestedRepeat !== false);
+      const hasGifts = Array.isArray(ex.gifts) && ex.gifts.length > 0;
+
+      return `
+        <section class="rep-exercises-workspace pruebas-play-workspace">
+          <!-- SECTOR A (SUPERIOR): CONSIGNA PROPUESTA POR EL DOCENTE + ILUSTRACIÓN ESPERADA -->
+          <div class="ex-sector-prompt pruebas-sector-consigna alg-card">
+            <div class="ex-prompt-bity-box">
+              <div class="ex-prompt-bity-svg">
+                ${this.getBitySvgMarkup(this.execMode === 'won' ? 'celebrating' : (this.execMode === 'error' ? 'alert' : 'happy'))}
+              </div>
+            </div>
+
+            <div class="ex-prompt-text-box">
+              <div class="ex-prompt-badges-row">
+                <span class="ex-badge-grade pruebas-tag-badge">🧪 MÓDULO DE PRUEBAS</span>
+                <span class="ex-badge-challenge">${ex.badgeIcon || '🎄'} ${ex.title}</span>
+                ${isDone ? `<span class="ex-badge-solved">✅ ¡DESAFÍO LOGRADO!</span>` : ''}
+              </div>
+              <div class="pruebas-consigna-box">
+                <span class="pruebas-consigna-kicker">📋 CONSIGNA DEL DOCENTE:</span>
+                <p class="ex-prompt-statement">${ex.description || ex.prompt}</p>
+              </div>
+              <div id="pruebas-live-objectives-mount" class="pruebas-objectives-strip">
+                ${this.renderPruebasObjectivesInner(ex)}
+              </div>
+            </div>
+
+            <div class="pruebas-reference-aside">
+              ${this.renderPruebasReferenceBoard(ex)}
+            </div>
+          </div>
+
+          <!-- SECTORES B Y C: EDITOR DE BLOQUES (IZQUIERDA) + MAPA DE TRABAJO Y CONTROLES (DERECHA) -->
+          <div class="ex-main-two-sectors">
+
+            <!-- SECTOR B (IZQUIERDO): EDITOR DE BLOQUES -->
+            <div class="ex-sector-code alg-card">
+              <div class="ex-sector-header">
+                <span class="ex-sector-tag">🧩 EDITOR DE BLOQUES</span>
+                <span class="ex-sector-subhint">Armá tu programa arrastrando o tocando los bloques disponibles</span>
+              </div>
+
+              <div class="ex-code-panels-split">
+                <!-- SUB-PANEL 1: PALETA COMPLETA -->
+                <div class="ex-palette-column">
+                  <h4 class="ex-column-title">📦 BLOQUES DISPONIBLES</h4>
+
+                  <div class="ex-palette-start-info">
+                    <div class="ex-block-piece ex-block-start-header-preview">
+                      <span>🚩</span>
+                      <span>AL EMPEZAR A EJECUTAR</span>
+                    </div>
+                    <span class="ex-start-unique-note">✓ Inicio del programa</span>
+                  </div>
+
+                  <!-- Bloque REPETIR N VECES -->
+                  <div class="ex-palette-group-label" style="color:#86efac;">🔁 BLOQUE DE REPETICIÓN</div>
+                  <button type="button"
+                    id="btn-rep-add-repeat"
+                    class="btn-palette-add-repeat"
+                    draggable="${!isBusy}"
+                    ${isBusy ? 'disabled' : ''}
+                    ondragstart="window.repeticionesModule.handlePaletteDragStart(event, 'repeat')"
+                    onclick="window.repeticionesModule.addRepeatBlock()">
+                    <span>🔁 REPETIR</span>
+                    <span class="rep-palette-count-pill">0</span>
+                    <span>VECES { } ＋</span>
+                  </button>
+
+                  ${canAddNestedHere && topLevelRepeatBlocks.length > 0 ? `
+                    <button type="button"
+                      id="btn-rep-add-nested-palette"
+                      class="btn-palette-add-repeat"
+                      style="background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%); border-color: #7dd3fc; margin-top: -2px;"
+                      ${isBusy ? 'disabled' : ''}
+                      onclick="window.repeticionesModule.addNestedRepeatBlock('${topLevelRepeatBlocks[topLevelRepeatBlocks.length - 1].id}')">
+                      <span>🔁 + REPETIR INTERNO</span>
+                      <span class="rep-palette-count-pill" style="background:#0c4a6e;">0</span>
+                      <span>{ }</span>
+                    </button>
+                  ` : ''}
+
+                  <div id="rep-palette-mode-mount">
+                    ${this.renderPaletteTargetNoticeInner()}
+                  </div>
+
+                  <!-- Bloques de Pintura y Recolección -->
+                  <div class="ex-palette-group-label" style="color:#fde047;">🎨 PINTURA Y REGALOS</div>
+                  <div class="ex-palette-movements-list arena-actions-palette">
+                    ${actionKeys.map(actKey => {
+                      const aDef = this.getActionDef(actKey);
+                      return `
+                        <button type="button"
+                          class="ex-palette-block-btn ${aDef.cssClass}"
+                          data-pruebas-action="${actKey}"
+                          draggable="${!isBusy}"
+                          ${isBusy ? 'disabled' : ''}
+                          ondragstart="window.repeticionesModule.handlePaletteDragStart(event, 'action', '${actKey}')"
+                          onclick="window.repeticionesModule.addActionBlock('${actKey}')">
+                          <span class="ex-block-arrow-badge">${aDef.icon}</span>
+                          <span class="ex-block-label-text">${aDef.label}</span>
+                          <span class="ex-block-add-plus">＋</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+
+                  <!-- Bloques de Movimiento -->
+                  <div class="ex-palette-group-label">🧭 MOVIMIENTOS</div>
+                  <div class="ex-palette-movements-list">
+                    ${moveKeys.map(dir => {
+                      const def = REP_MOVE_DEFS[dir];
+                      return `
+                        <button type="button"
+                          class="ex-palette-block-btn ex-block-dir-${dir}"
+                          data-move-dir="${dir}"
+                          draggable="${!isBusy}"
+                          ${isBusy ? 'disabled' : ''}
+                          ondragstart="window.repeticionesModule.handlePaletteDragStart(event, 'move', '${dir}')"
+                          onclick="window.repeticionesModule.addMovementBlock('${dir}')">
+                          <span class="ex-block-arrow-badge">${def.arrow}</span>
+                          <span class="ex-block-label-text">${def.label}</span>
+                          <span class="ex-block-add-plus">＋</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+
+                <!-- SUB-PANEL 2: ÁREA DE PROGRAMA -->
+                <div class="ex-program-column">
+                  <div class="ex-program-header-row">
+                    <h4 class="ex-column-title">📜 TU PROGRAMA</h4>
+                    <span class="ex-program-count-badge" id="rep-program-count-badge">
+                      ${this.blocks.length} ${this.blocks.length === 1 ? 'bloque' : 'bloques'}
+                    </span>
+                  </div>
+
+                  <div class="ex-program-canvas"
+                    id="rep-program-canvas"
+                    ondragover="window.repeticionesModule.handleDragOver(event, this)"
+                    ondragleave="window.repeticionesModule.handleDragLeave(event, this)"
+                    ondrop="window.repeticionesModule.handleDropOnCanvas(event)">
+
+                    <div class="ex-header-cap-block">
+                      <div class="ex-cap-content">
+                        <span class="ex-cap-flag">🚩</span>
+                        <span class="ex-cap-title">AL EMPEZAR A EJECUTAR</span>
+                      </div>
+                    </div>
+
+                    <div class="ex-vertical-blocks-stack" id="rep-program-stack-mount" style="gap: 12px; padding-top: 8px;">
+                      ${this.renderProgramStackInner()}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- SECTOR C (DERECHO): MAPA DE TRABAJO Y BOTONES DE EJECUCIÓN -->
+            <div class="ex-sector-map alg-card">
+              <div class="ex-sector-header">
+                <span class="ex-sector-tag">🗺️ MAPA DE TRABAJO</span>
+                <span class="ex-map-dimensions-badge">${ex.cols} × ${ex.rows} casilleros</span>
+              </div>
+
+              <div class="ex-map-board-frame">
+                <div class="ex-grid-board" id="rep-grid-board-mount" style="--ex-cols: ${ex.cols}; --ex-rows: ${ex.rows};">
+                  ${this.renderMapBoardInner(ex)}
+                </div>
+              </div>
+
+              <div class="ex-map-legend">
+                <span class="ex-legend-item">🤖 Bity</span>
+                <span class="ex-legend-item">🚩 Salida</span>
+                <span class="ex-legend-item">🌲⛄ Obstáculos</span>
+                ${hasGifts ? `<span class="ex-legend-item">🎁 Regalo</span>` : ''}
+                ${ex.goal ? `<span class="ex-legend-item">${ex.goalIcon || '⭐'} Meta</span>` : ''}
+              </div>
+
+              <!-- Progreso paso a paso e iteraciones Repetición X de N -->
+              <div class="ex-execution-status-bar ${this.execMode !== 'idle' ? 'status-active' : ''}" id="rep-status-bar-mount">
+                ${this.renderStatusInner()}
+              </div>
+
+              <!-- Controles exactos: EJECUTAR, PASO A PASO, REINICIAR, LIMPIAR PROGRAMA -->
+              <div class="ex-controls-area">
+                <div class="ex-primary-exec-buttons">
+                  <button type="button"
+                    id="btn-rep-run-all"
+                    class="btn-ex-exec btn-ex-run-all"
+                    ${isBusy ? 'disabled' : ''}
+                    onclick="window.repeticionesModule.runAll()">
+                    <span>▶️</span>
+                    <span>EJECUTAR</span>
+                  </button>
+
+                  <button type="button"
+                    id="btn-rep-run-step"
+                    class="btn-ex-exec btn-ex-run-step"
+                    ${isBusy ? 'disabled' : ''}
+                    onclick="window.repeticionesModule.runStepByStep()">
+                    <span>👣</span>
+                    <span>PASO A PASO</span>
+                  </button>
+                </div>
+
+                <div class="ex-secondary-exec-buttons">
+                  <button type="button"
+                    id="btn-rep-reset"
+                    class="btn-ex-secondary btn-ex-reset"
+                    onclick="window.repeticionesModule.resetPosition()">
+                    <span>🔄</span>
+                    <span>REINICIAR</span>
+                  </button>
+
+                  <button type="button"
+                    id="btn-rep-clear"
+                    class="btn-ex-secondary btn-ex-clear"
+                    onclick="window.repeticionesModule.clearCode()">
+                    <span>🗑️</span>
+                    <span>LIMPIAR PROGRAMA</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="rep-feedback-mount">
+                ${this.renderFeedbackInner()}
+              </div>
+            </div>
+
+          </div>
+        </section>
+      `;
+    }
+
+    renderPruebasReferenceBoard(ex) {
+      const targetPaint = ex.targetPaint || {};
+      const gifts = Array.isArray(ex.gifts) ? ex.gifts : [];
+      const refMeta = ex.referenceIllustration || {};
+      let cellsHtml = '';
+
+      for (let r = 0; r < ex.rows; r++) {
+        for (let c = 0; c < ex.cols; c++) {
+          const key = `${c},${r}`;
+          const isObstacle = (ex.grid[r] && ex.grid[r][c] === 1);
+          const color = targetPaint[key];
+          const isStart = (ex.start.x === c && ex.start.y === r);
+          const hasGift = gifts.some(g => g.x === c && g.y === r);
+          const isGoal = !!(ex.goal && ex.goal.x === c && ex.goal.y === r);
+
+          let cls = 'arena-ref-cell';
+          if (isObstacle) cls += ' pruebas-ref-obstacle';
+          else if (color === 'red') cls += ' arena-ref-cell-red';
+          else if (color === 'black') cls += ' arena-ref-cell-black';
+
+          let inner = '';
+          if (isObstacle) inner = '<span aria-hidden="true">🌲</span>';
+          else if (hasGift) inner = '<span title="Regalo recogido">✨</span>';
+          else if (isGoal) inner = `<span title="Meta">${ex.goalIcon || '⭐'}</span>`;
+          else if (isStart) inner = '<span class="arena-ref-start-dot" title="Inicio de Bity">🚩</span>';
+
+          cellsHtml += `<div class="${cls}">${inner}</div>`;
+        }
+      }
+
+      return `
+        <div class="pruebas-reference-card">
+          <div class="pruebas-reference-header">
+            <span>🖼️ <strong>${refMeta.title || 'RESULTADO ESPERADO'}</strong></span>
+            <small>${refMeta.caption || 'Construí este resultado con tus bloques'}</small>
+          </div>
+          <div class="arena-ref-grid" style="--ref-cols: ${ex.cols}; --ref-rows: ${ex.rows};">
+            ${cellsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    renderPruebasObjectivesInner(ex) {
+      const targetPaint = ex.targetPaint || {};
+      const targetKeys = Object.keys(targetPaint);
+      let correctPaint = 0;
+      let extraPaint = 0;
+      targetKeys.forEach(k => {
+        if (this.paintedCells.get(k) === targetPaint[k]) correctPaint++;
+      });
+      this.paintedCells.forEach((col, k) => {
+        if (!Object.prototype.hasOwnProperty.call(targetPaint, k)) extraPaint++;
+      });
+
+      const totalGifts = Array.isArray(ex.gifts) ? ex.gifts.length : 0;
+      const grabbedGifts = this.grabbedGiftKeys ? this.grabbedGiftKeys.size : 0;
+      const atGoal = !!(ex.requireGoal && ex.goal && this.bityPos.x === ex.goal.x && this.bityPos.y === ex.goal.y);
+
+      return `
+        <div class="arena-live-chips pruebas-live-chips">
+          ${targetKeys.length > 0 ? `
+            <span class="arena-live-chip ${correctPaint === targetKeys.length && extraPaint === 0 ? 'chip-ok' : ''}">
+              🎨 Pintura: <strong>${correctPaint}/${targetKeys.length}</strong>${extraPaint > 0 ? ` (+${extraPaint} extra)` : ''}
+            </span>
+          ` : ''}
+          ${totalGifts > 0 ? `
+            <span class="arena-live-chip ${grabbedGifts >= totalGifts ? 'chip-ok' : ''}">
+              🎁 Regalos: <strong>${grabbedGifts}/${totalGifts}</strong>
+            </span>
+          ` : ''}
+          ${ex.requireGoal && ex.goal ? `
+            <span class="arena-live-chip ${atGoal ? 'chip-ok' : ''}">
+              ${ex.goalIcon || '⭐'} Meta: <strong>${atGoal ? '¡Llegó!' : 'Pendiente'}</strong>
+            </span>
+          ` : ''}
+          <span class="ex-goal-collectible-tag">🔁 ${ex.requireNestedRepeat ? 'Requiere REPETIR anidado' : (ex.requireRepeat !== false ? 'Usar bloque REPETIR' : 'Programación libre')}</span>
+        </div>
       `;
     }
 
@@ -4341,7 +5067,7 @@
 
       if (found && found.block) {
         const isNested = found.depth > 0;
-        const noun = this.isArenaMode() ? 'La próxima instrucción' : 'El próximo movimiento';
+        const noun = this.hasFullActionBlocks() ? 'La próxima instrucción' : 'El próximo movimiento';
         return `
           <div class="rep-target-mode-box">
             <span>🎯 ${this.txt(isNested
@@ -4365,7 +5091,7 @@
       const showReorder = totalChildren > 1;
 
       if (child.type === 'action' && REP_ACTION_DEFS[child.action]) {
-        const aDef = REP_ACTION_DEFS[child.action];
+        const aDef = this.getActionDef(child.action) || REP_ACTION_DEFS[child.action];
         return `
           <div class="rep-inner-move-block rep-inner-action-block ${aDef.cssClass} ${isChildRunning ? 'rep-child-executing' : ''}"
             data-rep-child-id="${child.id}">
@@ -4432,7 +5158,8 @@
       const isMouthFocused = (this.focusedRepeatId === nestedBlk.id);
       const isExecutingNested = !!(currentStep && currentStep.innerRepeatId === nestedBlk.id && (this.execMode === 'running' || this.execMode === 'step' || this.execMode === 'error'));
       const executableChildren = nestedBlk.children.filter(c => c.type === 'move' || c.type === 'action');
-      const inArena = this.isArenaMode();
+      const fullBlocks = this.hasFullActionBlocks();
+      const grabDef = this.getActionDef('grab_gift') || REP_ACTION_DEFS.grab_gift;
 
       let activeInnerIter = 0;
       if (currentStep && currentStep.innerRepeatId === nestedBlk.id) {
@@ -4493,28 +5220,28 @@
                   <button type="button"
                     class="rep-empty-mouth-btn"
                     onclick="event.stopPropagation(); window.repeticionesModule.focusRepeatMouth('${nestedBlk.id}')">
-                    ➕ ${this.txt(inArena ? 'Agregá aquí las instrucciones del REPETIR interno' : 'Elegí aquí el movimiento del REPETIR interno')}
+                    ➕ ${this.txt(fullBlocks ? 'Agregá aquí las instrucciones del REPETIR interno' : 'Elegí aquí el movimiento del REPETIR interno')}
                   </button>
                 `}
 
                 <div class="rep-quick-dirs-row" onclick="event.stopPropagation();">
-                  <span class="rep-quick-dirs-lbl">${this.txt(inArena ? 'Agregar adentro:' : 'Movimiento interno:')}</span>
+                  <span class="rep-quick-dirs-lbl">${this.txt(fullBlocks ? 'Agregar adentro:' : 'Movimiento interno:')}</span>
                   ${['right', 'left', 'down', 'up'].map(d => {
                     const mDef = REP_MOVE_DEFS[d];
-                    const clickHandler = inArena
+                    const clickHandler = fullBlocks
                       ? `window.repeticionesModule.addMovementBlock('${d}', '${nestedBlk.id}')`
                       : `window.repeticionesModule.setRepeatInnerAction('${nestedBlk.id}', '${d}')`;
                     return `
                       <button type="button"
-                        class="btn-rep-quick-dir ${!inArena && nestedBlk.action === d ? 'active-dir' : ''}"
+                        class="btn-rep-quick-dir ${!fullBlocks && nestedBlk.action === d ? 'active-dir' : ''}"
                         ${isBusy ? 'disabled' : ''}
                         onclick="${clickHandler}"
                         title="${this.txt(mDef.label)}">
-                        ${inArena ? '＋' : ''}${mDef.arrow} ${this.txt(mDef.shortLabel)}
+                        ${fullBlocks ? '＋' : ''}${mDef.arrow} ${this.txt(mDef.shortLabel)}
                       </button>
                     `;
                   }).join('')}
-                  ${inArena ? `
+                  ${fullBlocks ? `
                     <button type="button"
                       class="btn-rep-quick-dir btn-quick-paint-red"
                       ${isBusy ? 'disabled' : ''}
@@ -4529,7 +5256,7 @@
                       class="btn-rep-quick-dir btn-quick-grab-gift"
                       ${isBusy ? 'disabled' : ''}
                       onclick="window.repeticionesModule.addActionBlock('grab_gift', '${nestedBlk.id}')"
-                      title="Agregar AGARRAR OBSEQUIO adentro">＋🎁 Obsequio</button>
+                      title="Agregar ${grabDef.label} adentro">＋🎁 ${this.isPruebasMode() ? 'Regalo' : 'Obsequio'}</button>
                   ` : ''}
                 </div>
               </div>
@@ -4547,22 +5274,23 @@
 
     renderProgramStackInner() {
       const isBusy = (this.isAnimatingStep || this.execMode === 'running');
-      const inArena = this.isArenaMode();
+      const fullBlocks = this.hasFullActionBlocks();
+      const grabDef = this.getActionDef('grab_gift') || REP_ACTION_DEFS.grab_gift;
 
       if (this.blocks.length === 0) {
         return `
           <div class="ex-empty-algorithm-dropzone">
             <div class="ex-empty-arrow">🔁</div>
             <p class="ex-empty-title">${this.txt('Tu algoritmo está vacío')}</p>
-            <p class="ex-empty-sub">${this.txt(inArena
-              ? 'Tocá o arrastrá el bloque verde REPETIR (comienza en 0), elegí la cantidad con ＋ y colocá adentro movimientos, PINTAR ROJO, PINTAR NEGRO o AGARRAR OBSEQUIO.'
+            <p class="ex-empty-sub">${this.txt(fullBlocks
+              ? `Tocá o arrastrá el bloque verde REPETIR (comienza en 0), elegí la cantidad con ＋ y colocá adentro movimientos, PINTAR ROJO, PINTAR NEGRO o ${grabDef.label}.`
               : 'Tocá o arrastrá el bloque verde REPETIR (comienza en 0), elegí la cantidad con ＋ y colocá adentro la instrucción de movimiento.')}</p>
           </div>
         `;
       }
 
       const ex = this.getCurrentExercise();
-      const showNestedControls = !!(inArena || ex.allowNestedRepeat || ex.requireNestedRepeat || this.currentGrade >= 4);
+      const showNestedControls = !!(fullBlocks || ex.allowNestedRepeat || ex.requireNestedRepeat || this.currentGrade >= 4);
       const currentStep = (this.stepCursor >= 0 && this.stepCursor < this.expandedSteps.length)
         ? this.expandedSteps[this.stepCursor]
         : null;
@@ -4650,29 +5378,29 @@
                       <button type="button"
                         class="rep-empty-mouth-btn"
                         onclick="event.stopPropagation(); window.repeticionesModule.focusRepeatMouth('${blk.id}')">
-                        ➕ ${this.txt(inArena ? 'Elegí o arrastrá aquí las instrucciones a repetir' : 'Elegí o arrastrá aquí el movimiento a repetir')}
+                        ➕ ${this.txt(fullBlocks ? 'Elegí o arrastrá aquí las instrucciones a repetir' : 'Elegí o arrastrá aquí el movimiento a repetir')}
                       </button>
                     `}
 
                     <!-- Selector rápido de instrucciones internas y botón para agregar REPETIR interno anidado -->
                     <div class="rep-quick-dirs-row" onclick="event.stopPropagation();">
-                      <span class="rep-quick-dirs-lbl">${this.txt(inArena ? 'Agregar adentro:' : 'Movimiento interno:')}</span>
+                      <span class="rep-quick-dirs-lbl">${this.txt(fullBlocks ? 'Agregar adentro:' : 'Movimiento interno:')}</span>
                       ${['right', 'left', 'down', 'up'].map(d => {
                         const mDef = REP_MOVE_DEFS[d];
-                        const clickHandler = inArena
+                        const clickHandler = fullBlocks
                           ? `window.repeticionesModule.addMovementBlock('${d}', '${blk.id}')`
                           : `window.repeticionesModule.setRepeatInnerAction('${blk.id}', '${d}')`;
                         return `
                           <button type="button"
-                            class="btn-rep-quick-dir ${!inArena && blk.action === d ? 'active-dir' : ''}"
+                            class="btn-rep-quick-dir ${!fullBlocks && blk.action === d ? 'active-dir' : ''}"
                             ${isBusy ? 'disabled' : ''}
                             onclick="${clickHandler}"
                             title="${this.txt(mDef.label)}">
-                            ${inArena ? '＋' : ''}${mDef.arrow} ${this.txt(mDef.shortLabel)}
+                            ${fullBlocks ? '＋' : ''}${mDef.arrow} ${this.txt(mDef.shortLabel)}
                           </button>
                         `;
                       }).join('')}
-                      ${inArena ? `
+                      ${fullBlocks ? `
                         <button type="button"
                           class="btn-rep-quick-dir btn-quick-paint-red"
                           ${isBusy ? 'disabled' : ''}
@@ -4687,7 +5415,7 @@
                           class="btn-rep-quick-dir btn-quick-grab-gift"
                           ${isBusy ? 'disabled' : ''}
                           onclick="window.repeticionesModule.addActionBlock('grab_gift', '${blk.id}')"
-                          title="Agregar AGARRAR OBSEQUIO adentro">＋🎁 Obsequio</button>
+                          title="Agregar ${grabDef.label} adentro">＋🎁 ${this.isPruebasMode() ? 'Regalo' : 'Obsequio'}</button>
                       ` : ''}
                       ${showNestedControls ? `
                         <button type="button"
@@ -4713,9 +5441,9 @@
           `;
         }
 
-        // Bloque de acción individual de la Arena (PINTAR ROJO, PINTAR NEGRO, AGARRAR OBSEQUIO)
+        // Bloque de acción individual de Arena / Pruebas (PINTAR ROJO, PINTAR NEGRO, AGARRAR REGALO/OBSEQUIO)
         if (blk.type === 'action' && REP_ACTION_DEFS[blk.action]) {
-          const actionDef = REP_ACTION_DEFS[blk.action];
+          const actionDef = this.getActionDef(blk.action) || REP_ACTION_DEFS[blk.action];
           return `
             <div class="ex-placed-block ${actionDef.cssClass} ${isExecutingNow ? 'ex-block-executing' : ''}"
               data-rep-block-idx="${idx}"
@@ -4782,7 +5510,7 @@
       const collectibles = Array.isArray(ex.collectibles) ? ex.collectibles : [];
       const arenaGifts = Array.isArray(ex.gifts) ? ex.gifts : [];
       const targetPaint = ex.targetPaint || {};
-      const inArena = this.isArenaMode();
+      const fullBlocks = this.hasFullActionBlocks();
       let html = '';
 
       for (let r = 0; r < ex.rows; r++) {
@@ -4792,13 +5520,13 @@
           const isStart = (ex.start.x === c && ex.start.y === r);
           const isGoal = !!(ex.goal && ex.goal.x === c && ex.goal.y === r);
           const isBityHere = (this.bityPos.x === c && this.bityPos.y === r);
-          const cItem = !inArena ? collectibles.find(item => item.x === c && item.y === r) : null;
+          const cItem = !fullBlocks ? collectibles.find(item => item.x === c && item.y === r) : null;
           const isCollected = !!(cItem && this.collectedKeys && this.collectedKeys.has(cellKey));
 
-          const giftObj = inArena ? arenaGifts.find(g => g.x === c && g.y === r) : null;
+          const giftObj = fullBlocks ? arenaGifts.find(g => g.x === c && g.y === r) : null;
           const isGiftGrabbed = !!(giftObj && this.grabbedGiftKeys && this.grabbedGiftKeys.has(cellKey));
-          const targetColor = (inArena && !ex.hideTargetOverlays) ? targetPaint[cellKey] : null;
-          const paintedColor = inArena ? this.paintedCells.get(cellKey) : null;
+          const targetColor = (fullBlocks && !ex.hideTargetOverlays) ? targetPaint[cellKey] : null;
+          const paintedColor = fullBlocks ? this.paintedCells.get(cellKey) : null;
 
           let cellClasses = 'ex-grid-cell';
           cellClasses += isObstacle ? ' ex-cell-obstacle' : ' ex-cell-path';
@@ -4848,7 +5576,7 @@
       const currentStep = (this.stepCursor >= 0 && this.stepCursor < totalSteps) ? this.expandedSteps[this.stepCursor] : null;
       const isStepActive = (this.execMode === 'step' && this.stepCursor < totalSteps - 1);
       const isBusy = (this.isAnimatingStep || this.execMode === 'running');
-      const stepLabel = this.isArenaMode() ? 'Instrucciones ejecutadas' : 'Movimientos ejecutados';
+      const stepLabel = this.hasFullActionBlocks() ? 'Instrucciones ejecutadas' : 'Movimientos ejecutados';
 
       return `
         <div class="ex-status-counters">
@@ -4865,7 +5593,7 @@
           ` : ''}
           ${currentStep && currentStep.blockType === 'repeat' ? `
             <span class="ex-counter-pill" style="border-color:#fde047; color:#fde047;">
-              🔁 ${this.txt('Repetición externa')}: <strong>${currentStep.currentIter} ${this.txt('de')} ${currentStep.totalIter}</strong>
+              🔁 ${this.txt(currentStep.innerRepeatId ? 'Repetición externa' : 'Repetición')}: <strong>${currentStep.currentIter} ${this.txt('de')} ${currentStep.totalIter}</strong>
               ${currentStep.totalIter - currentStep.currentIter > 0 ? ` (${this.txt('faltan')} ${currentStep.totalIter - currentStep.currentIter})` : ''}
             </span>
           ` : ''}
@@ -4888,6 +5616,41 @@
 
     renderFeedbackInner() {
       if (!this.feedback) return '';
+
+      // Retroalimentación y celebración especial para MÓDULO DE PRUEBAS
+      if (this.isPruebasMode()) {
+        const isWon = this.feedback.type === 'won';
+        return `
+          <div class="ex-feedback-card ${isWon ? 'ex-feedback-won' : 'ex-feedback-error'}" role="status">
+            <div class="ex-feedback-icon">
+              ${isWon ? '🎉 🧪 ⭐' : '💡 🤖'}
+            </div>
+            <div class="ex-feedback-body">
+              <h4 class="ex-feedback-title">${this.feedback.title}</h4>
+              ${this.feedback.detail ? `<p class="ex-feedback-detail">${this.feedback.detail}</p>` : ''}
+            </div>
+          </div>
+
+          ${isWon ? `
+            <div class="rep-final-celebration-card pruebas-celebration-card">
+              <div class="pruebas-confetti-strip" aria-hidden="true">✨ 🎄 ⭐ 🎁 ❄️ 🎁 ⭐ 🎄 ✨</div>
+              <div class="rep-final-bity-wrap">
+                ${this.getBitySvgMarkup('celebrating')}
+              </div>
+              <h3 class="rep-final-title">${this.feedback.title}</h3>
+              <p class="rep-final-desc">${this.feedback.detail}</p>
+              <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
+                <button type="button" class="btn-ex-victory-next" onclick="window.repeticionesModule.resetPosition()">
+                  <span>🔄</span> <span>PROBAR OTRA SOLUCIÓN</span>
+                </button>
+                <button type="button" class="btn-ex-secondary btn-ex-reset" onclick="window.repeticionesModule.goToView('welcome')">
+                  <span>🔁</span> <span>VOLVER A REPETICIONES</span>
+                </button>
+              </div>
+            </div>
+          ` : ''}
+        `;
+      }
 
       // Retroalimentación y celebración especial para ARENA DE EJERCICIOS
       if (this.isArenaMode()) {

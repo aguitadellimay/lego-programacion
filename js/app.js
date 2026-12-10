@@ -67,6 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const screenBityBlockly = document.getElementById('screen-bityblockly');
     const screenCodingAlgorithms = document.getElementById('screen-coding-algorithms');
     const screenCodingRepeticiones = document.getElementById('screen-coding-repeticiones');
+    const screenArenaBity = document.getElementById('screen-arena-bity');
 
     const btnHomePlay = document.getElementById('btn-home-play');
     const bannerPlay = document.getElementById('banner-play');
@@ -78,6 +79,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const bannerAdventure = document.getElementById('banner-adventure');
     const btnHomeRepeticiones = document.getElementById('btn-home-repeticiones');
     const bannerRepeticiones = document.getElementById('banner-repeticiones');
+    const btnHomeArenaBity = document.getElementById('btn-home-arena-bity');
+    const bannerArenaBity = document.getElementById('banner-arena-bity');
 
     const btnBackToHomeFromGrades = document.getElementById('btn-back-to-home-from-grades');
     const gradeCards = document.querySelectorAll('.grade-card');
@@ -103,7 +106,7 @@ document.addEventListener('DOMContentLoaded', () => {
       screenHome, screenGrades, screenGame, screenEditor,
       screenCodingGrades, screenCodingSyllabus, screenCodingTopic,
       screenCodingAdventure, screenBityBlockly, screenCodingAlgorithms,
-      screenCodingRepeticiones
+      screenCodingRepeticiones, screenArenaBity
     ];
 
     const showScreen = (targetScreen) => {
@@ -212,6 +215,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       } else if (activeSc === 'screen-coding-repeticiones' && window.repeticionesModule) {
         window.repeticionesModule.openModule(savedG, 'welcome');
+        sessionRestored = true;
+      } else if (activeSc === 'screen-arena-bity' && window.arenaBityModule) {
+        window.arenaBityModule.openModule();
         sessionRestored = true;
       }
     } catch (e) {}
@@ -369,6 +375,19 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     if (btnHomeRepeticiones) btnHomeRepeticiones.addEventListener('click', openRepeticionesMode);
     if (bannerRepeticiones) bannerRepeticiones.addEventListener('click', openRepeticionesMode);
+
+    // 5. Opción: ARENA BITY — Multijugador en Tiempo Real (Secundaria)
+    const openArenaBityMode = (e) => {
+      if (e) e.stopPropagation();
+      if (window.MagicAudioEngine) window.MagicAudioEngine.playDoorSequence();
+      if (typeof game !== 'undefined' && game.stop) game.stop();
+      if (window.arenaBityModule) {
+        window.arenaBityModule.openModule();
+      }
+      playClickSound();
+    };
+    if (btnHomeArenaBity) btnHomeArenaBity.addEventListener('click', openArenaBityMode);
+    if (bannerArenaBity) bannerArenaBity.addEventListener('click', openArenaBityMode);
 
     const fallbackBtnAdventure = document.querySelector('.banner-adventure .btn-banner-action');
     if (fallbackBtnAdventure && !btnHomeAdventure) {

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="css/algorithms.css?v=20261121d">
   <link rel="stylesheet" href="css/repeticiones.css?v=20261201a">
   <link rel="stylesheet" href="css/christmas_theme.css?v=20261121d">
+  <link rel="stylesheet" href="css/arenaBity.css?v=20261202a">
   
   <!-- Librería Konva.js para el área de dibujo interactivo -->
   <script src="https://unpkg.com/konva@9.3.16/konva.min.js"></script>
@@ -412,6 +413,27 @@
           </p>
           <button id="btn-home-repeticiones" class="btn-banner-action portal-btn" type="button" onclick="event.stopPropagation();if(window.repeticionesModule){window.repeticionesModule.openModule(null,'welcome');}">
             <span>🔁</span> ¡Comenzar Repeticiones!
+          </button>
+        </article>
+
+        <!-- Portal Multijugador Secundaria: ARENA BITY -->
+        <article id="banner-arena-bity" class="home-banner-card magic-portal portal-arena-bity" onclick="if(window.arenaBityModule){window.arenaBityModule.openModule();}">
+          <span class="banner-badge portal-badge">⚔️ Multijugador en Vivo · Secundaria</span>
+          <div class="portal-illustration-box">
+            <div class="portal-art-scene">
+              <span class="portal-icon-main">🏆</span>
+              <span class="portal-sparkle p-spark-1">🤖</span>
+              <span class="portal-sparkle p-spark-2">⚡</span>
+              <span class="portal-code-rune">ARENA BITY</span>
+            </div>
+          </div>
+          <h3 class="banner-title portal-title">ARENA BITY</h3>
+          <h4 class="portal-subtitle">APRENDÉ JUGANDO, RESOLVIENDO DESAFÍOS</h4>
+          <p class="banner-desc portal-desc">
+            Salas en tiempo real para clases de Informática: Robot Perdido, Desafío de Repeticiones y Preguntas Relámpago por equipos o individuales.
+          </p>
+          <button id="btn-home-arena-bity" class="btn-banner-action portal-btn" type="button" onclick="event.stopPropagation();if(window.arenaBityModule){window.arenaBityModule.openModule();}">
+            <span>⚔️</span> Entrar a Arena Bity
           </button>
         </article>
 
@@ -869,6 +891,13 @@
   <section id="screen-coding-repeticiones" class="screen">
     <div id="repeticiones-content-mount">
       <!-- Renderizado dinámicamente por repeticionesModule.js -->
+    </div>
+  </section>
+
+  <!-- PANTALLA INDEPENDIENTE: ARENA BITY — MULTIJUGADOR EN TIEMPO REAL -->
+  <section id="screen-arena-bity" class="screen">
+    <div id="arena-bity-mount">
+      <!-- Renderizado dinámicamente por js/arenaBity/arenaBityModule.js -->
     </div>
   </section>
 
@@ -2198,9 +2227,18 @@
   <script src="js/bityBlockly.js?v=20261121d"></script>
   <script src="js/algorithmsModule.js?v=20261121d"></script>
   <script src="js/repeticionesArenaData.js?v=20261201a"></script>
-  <script src="js/repeticionesModule.js?v=20261201a"></script>
+  <script src="js/repeticionesPruebasData.js?v=20261210a"></script>
+  <script src="js/repeticionesModule.js?v=20261210a"></script>
   <script src="js/codingModule.js?v=20261121d"></script>
   <script src="js/teacherPanel.js?v=20261121d"></script>
-  <script src="js/app.js?v=20261121d"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="js/arenaBity/config.js?v=20261202a"></script>
+  <script src="js/arenaBity/supabaseClient.js?v=20261202a"></script>
+  <script src="js/arenaBity/authService.js?v=20261202a"></script>
+  <script src="js/arenaBity/roomService.js?v=20261202a"></script>
+  <script src="js/arenaBity/realtimeService.js?v=20261202a"></script>
+  <script src="js/arenaBity/challengeWorkspace.js?v=20261202a"></script>
+  <script src="js/arenaBity/arenaBityModule.js?v=20261202a"></script>
+  <script src="js/app.js?v=20261202a"></script>
 </body>
 </html>
