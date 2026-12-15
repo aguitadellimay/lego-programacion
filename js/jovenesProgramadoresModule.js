@@ -67,22 +67,22 @@
   }
 
   /**
-   * Genera una firma decorativa aleatoria con estilo manuscrito (elemento gráfico de presentación).
+   * Genera una firma gráfica manuscrita fluida con estética de trazo con lapicera.
    */
   function generateDecorativeSignatureSvg(seed) {
     const s = Math.abs(Number(seed) || Date.now());
-    const v1 = 16 + (s % 9);
-    const v2 = 30 + ((s >> 3) % 10);
-    const v3 = 14 + ((s >> 6) % 11);
-    const v4 = 34 + ((s >> 9) % 8);
-    const loopX = 95 + ((s >> 4) % 18);
-    const endY = 26 + ((s >> 7) % 9);
-    const d1 = `M 14 ${v2} C 28 ${v1}, 42 ${v4}, 54 ${v3} C 64 ${v1 - 6}, 70 ${v4 + 4}, 82 ${v2 - 4} Q ${loopX} 10, ${loopX + 12} ${v2} C ${loopX + 24} 38, 148 ${v1}, 178 ${endY}`;
-    const d2 = `M 28 42 Q 96 ${36 + (s % 5)} 172 39`;
+    const dy = (s % 5) - 2;
+    const dx = ((s >> 3) % 7) - 3;
+    const stemLoop = `M 24 ${44 + dy} C 30 22, 39 10, 46 ${12 + dy} C 43 26, 36 38, 34 48`;
+    const bodyScript = `M 42 ${35 + dy} C 49 ${20 + dy}, 56 38, 63 29 C 70 20, 74 37, 83 27 C 90 19, 97 38, 107 ${25 + dx} Q 116 14, 118 ${29 + dy} C 122 39, 133 21, 143 28 C 151 34, 160 22, 174 26`;
+    const flourish = `M 54 45 C 88 ${39 + dy}, 136 37, 186 42`;
+    const accent = `M 164 16 Q 170 12 175 15`;
     return `
-      <svg viewBox="0 0 195 50" class="jp-cert-signature-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <path d="${d1}" fill="none" stroke="#1e3a8a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="${d2}" fill="none" stroke="#1e40af" stroke-width="1.5" stroke-linecap="round" opacity="0.75"/>
+      <svg viewBox="0 0 210 58" class="jp-cert-signature-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="${stemLoop}" fill="none" stroke="#172554" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${bodyScript}" fill="none" stroke="#1e3a8a" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${flourish}" fill="none" stroke="#1d4ed8" stroke-width="1.35" stroke-linecap="round" opacity="0.72"/>
+        <path d="${accent}" fill="none" stroke="#1e3a8a" stroke-width="1.8" stroke-linecap="round"/>
       </svg>
     `;
   }
@@ -427,8 +427,10 @@
       this.state.questionSubmitted = true;
       if (isCorrect) {
         this.state.correctCount += 1;
+        this.state.pendingConfetti = true;
         playSfx('correct');
       } else {
+        this.state.pendingConfetti = false;
         playSfx('wrong');
       }
 
@@ -440,12 +442,97 @@
 
       this.state.questionFeedback = {
         isCorrect,
+        headline: isCorrect ? this.txt('¡EXCELENTE! ¡MUY BIEN!') : this.txt('¡CASI! REVISÁ LA IDEA:'),
         text: isCorrect
-          ? this.txt(`¡Muy bien! Respuesta correcta. ${q.explanation || ''}`)
-          : this.txt(`¡Casi! Revisá la idea: ${q.explanation || ''}`)
+          ? this.txt(`Respuesta correcta. ${q.explanation || ''}`)
+          : this.txt(`${q.explanation || 'Intentá analizar nuevamente las instrucciones paso a paso.'}`)
       };
 
       this.render();
+    }
+
+    spawnCelebrationConfetti() {
+      if (typeof document === 'undefined') return;
+      try {
+        if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          return;
+        }
+      } catch (e) {}
+
+      const host = document.querySelector('#jovenes-programadores-mount .jp-question-card');
+      if (!host) return;
+
+      const existing = host.querySelector('.jp-confetti-burst-layer');
+      if (existing) existing.remove();
+
+      const layer = document.createElement('div');
+      layer.className = 'jp-confetti-burst-layer';
+      layer.setAttribute('aria-hidden', 'true');
+
+      const colors = ['#fbbf24', '#38bdf8', '#34d399', '#f472b6', '#f97316', '#a78bfa'];
+      const pieces = 24;
+      for (let i = 0; i < pieces; i++) {
+        const piece = document.createElement('span');
+        piece.className = `jp-confetti-piece ${i % 4 === 0 ? 'is-star' : ''}`;
+        const leftPct = 10 + ((i * 80) / pieces) + ((i % 3) * 2 - 2);
+        const drift = ((i % 2 === 0 ? 1 : -1) * (18 + (i % 5) * 14));
+        const delay = ((i % 6) * 0.045).toFixed(3);
+        const dur = (0.95 + (i % 4) * 0.16).toFixed(2);
+        const rot = (180 + (i % 5) * 75) * (i % 2 === 0 ? 1 : -1);
+        piece.style.left = `${leftPct.toFixed(1)}%`;
+        piece.style.backgroundColor = i % 4 === 0 ? 'transparent' : colors[i % colors.length];
+        piece.style.color = colors[i % colors.length];
+        piece.style.setProperty('--jp-drift-x', `${drift}px`);
+        piece.style.setProperty('--jp-rot-deg', `${rot}deg`);
+        piece.style.animationDelay = `${delay}s`;
+        piece.style.animationDuration = `${dur}s`;
+        if (i % 4 === 0) piece.textContent = '★';
+        layer.appendChild(piece);
+      }
+
+      host.appendChild(layer);
+      setTimeout(() => {
+        if (layer && layer.parentNode) layer.parentNode.removeChild(layer);
+      }, 1650);
+    }
+
+    renderDirectionGuideHtml() {
+      return `
+        <div class="jp-dir-guide-grid" aria-label="${this.txt('Guía visual de direcciones horizontal y vertical')}">
+          <div class="jp-dir-guide-card horiz">
+            <div class="jp-dir-guide-badge">${this.txt('HORIZONTAL')}</div>
+            <svg viewBox="0 0 210 78" class="jp-dir-guide-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect x="25" y="14" width="52" height="50" rx="8" fill="#dbeafe" stroke="#60a5fa" stroke-width="2"/>
+              <rect x="79" y="14" width="52" height="50" rx="8" fill="#bfdbfe" stroke="#2563eb" stroke-width="2.5"/>
+              <rect x="133" y="14" width="52" height="50" rx="8" fill="#dbeafe" stroke="#60a5fa" stroke-width="2"/>
+              <path d="M 64 39 L 12 39 M 22 30 L 10 39 L 22 48" fill="none" stroke="#ea580c" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M 146 39 L 198 39 M 188 30 L 200 39 L 188 48" fill="none" stroke="#ea580c" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="91" y="23" width="28" height="26" rx="7" fill="#0284c7" stroke="#fde047" stroke-width="2"/>
+              <rect x="95" y="28" width="20" height="11" rx="3" fill="#0f172a"/>
+              <circle cx="101" cy="33.5" r="2.2" fill="#38bdf8"/>
+              <circle cx="109" cy="33.5" r="2.2" fill="#38bdf8"/>
+              <circle cx="105" cy="18" r="2.5" fill="#facc15"/>
+            </svg>
+            <div class="jp-dir-guide-caption">← ${this.txt('IZQUIERDA O DERECHA')} →</div>
+          </div>
+
+          <div class="jp-dir-guide-card vert">
+            <div class="jp-dir-guide-badge">${this.txt('VERTICAL')}</div>
+            <svg viewBox="0 0 210 92" class="jp-dir-guide-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect x="81" y="4" width="48" height="26" rx="6" fill="#dcfce7" stroke="#4ade80" stroke-width="2"/>
+              <rect x="81" y="33" width="48" height="26" rx="6" fill="#bbf7d0" stroke="#16a34a" stroke-width="2.5"/>
+              <rect x="81" y="62" width="48" height="26" rx="6" fill="#dcfce7" stroke="#4ade80" stroke-width="2"/>
+              <path d="M 52 46 L 52 10 M 43 20 L 52 8 L 61 20" fill="none" stroke="#059669" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M 158 46 L 158 82 M 149 72 L 158 84 L 167 72" fill="none" stroke="#059669" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="93" y="36" width="24" height="20" rx="6" fill="#0284c7" stroke="#fde047" stroke-width="2"/>
+              <rect x="96" y="40" width="18" height="9" rx="3" fill="#0f172a"/>
+              <circle cx="101" cy="44.5" r="2" fill="#38bdf8"/>
+              <circle cx="109" cy="44.5" r="2" fill="#38bdf8"/>
+            </svg>
+            <div class="jp-dir-guide-caption">↑ ${this.txt('ARRIBA O ABAJO')} ↓</div>
+          </div>
+        </div>
+      `;
     }
 
     nextQuestion() {
@@ -555,6 +642,10 @@
       } else if (this.state.view === 'exam') {
         mount.innerHTML = this.renderExamHtml();
         this.bindExamEvents();
+        if (this.state.pendingConfetti) {
+          this.state.pendingConfetti = false;
+          this.spawnCelebrationConfetti();
+        }
       } else if (this.state.view === 'result') {
         mount.innerHTML = this.renderResultHtml();
         this.bindResultEvents();
@@ -999,6 +1090,7 @@
             </div>
 
             <div class="jp-q-stimulus">
+              ${(q.directionGuide || /horizontal|vertical/i.test(q.question || '')) ? this.renderDirectionGuideHtml() : ''}
               ${q.mapSvg ? `<div class="jp-q-map-wrap">${q.mapSvg}</div>` : ''}
               ${q.codeSnippet ? `<pre class="jp-code-block jp-q-code">${escapeHtml(q.codeSnippet)}</pre>` : ''}
             </div>
@@ -1009,7 +1101,15 @@
 
             ${this.state.questionFeedback ? `
               <div class="jp-q-feedback ${this.state.questionFeedback.isCorrect ? 'correct' : 'wrong'}" role="status">
-                ${this.state.questionFeedback.isCorrect ? '🎉' : '💡'} ${escapeHtml(this.state.questionFeedback.text)}
+                <div class="jp-feedback-icon" aria-hidden="true">
+                  ${this.state.questionFeedback.isCorrect
+                    ? `<svg viewBox="0 0 36 36" width="34" height="34"><circle cx="18" cy="18" r="16" fill="#10b981"/><path d="M11 18.5l5 5 10-11" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+                    : `<svg viewBox="0 0 36 36" width="34" height="34"><circle cx="18" cy="18" r="16" fill="#f59e0b"/><path d="M18 10v10M18 24.5v1.5" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/></svg>`}
+                </div>
+                <div class="jp-feedback-copy">
+                  <strong class="jp-feedback-headline">${escapeHtml(this.state.questionFeedback.headline || '')}</strong>
+                  <p>${escapeHtml(this.state.questionFeedback.text)}</p>
+                </div>
               </div>
             ` : ''}
 
@@ -1019,8 +1119,11 @@
                   ✅ ${this.txt('Confirmar respuesta')}
                 </button>
               ` : `
-                <button type="button" class="jp-btn-exam-go" id="btn-jp-next-question">
-                  ${this.state.currentQIdx + 1 < total ? `${this.txt('Siguiente pregunta')} ➡️` : `🏁 ${this.txt('Ver resultado final')}`}
+                <button type="button" class="jp-btn-exam-go jp-btn-next-question" id="btn-jp-next-question">
+                  <span>${this.state.currentQIdx + 1 < total ? this.txt('Siguiente pregunta') : this.txt('Ver resultado final')}</span>
+                  <svg class="jp-btn-next-arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
                 </button>
               `}
             </div>
@@ -1049,7 +1152,7 @@
 
           <div class="jp-result-card ${passed ? 'passed' : 'failed'}">
             <div class="jp-result-bity">${renderBityAvatar(passed ? 'happy' : 'worried')}</div>
-            <span class="jp-hero-tag">${passed ? `🎉 ${this.txt('¡EXAMEN APROBADO!')}` : `📚 ${this.txt('SEGUÍ PRACTICANDO')}`}</span>
+            <span class="jp-hero-tag">${passed ? `★ ${this.txt('¡EXAMEN APROBADO!')}` : `📚 ${this.txt('SEGUÍ PRACTICANDO')}`}</span>
             <h2 class="jp-result-title">
               ${passed
                 ? this.txt(`¡Felicitaciones, ${this.state.student.name}!`)
@@ -1123,6 +1226,9 @@
 
           <article id="jp-certificate-sheet" class="jp-certificate-sheet">
             <div class="jp-cert-inner-border">
+              <div class="jp-cert-corner jp-cert-corner-tl" aria-hidden="true">{ } ★</div>
+              <div class="jp-cert-corner jp-cert-corner-tr" aria-hidden="true">★ &lt;/&gt;</div>
+
               <div class="jp-cert-header">
                 <img src="img/logo.png" alt="Logo oficial Agüita del Limay" class="jp-cert-logo">
                 <div class="jp-cert-school-info">
@@ -1134,39 +1240,47 @@
                 </div>
               </div>
 
-              <div class="jp-cert-ribbon">🏅 ${this.txt('CERTIFICADO OFICIAL')} 🏅</div>
-              <h1 class="jp-cert-title">${this.txt('CERTIFICADO DE PROGRAMADOR NIVEL INICIAL')}</h1>
+              <div class="jp-cert-body">
+                <div class="jp-cert-ribbon">★ ${this.txt('DIPLOMA DE RECONOCIMIENTO')} ★</div>
+                <h1 class="jp-cert-title">${this.txt('PROGRAMADOR NIVEL INICIAL')}</h1>
+                <span class="jp-cert-granted-lbl">${this.txt('SE OTORGA EL PRESENTE CERTIFICADO A:')}</span>
 
-              <div class="jp-cert-student-name">${escapeHtml(this.txt(c.studentName))}</div>
+                <div class="jp-cert-student-name">${escapeHtml(this.txt(c.studentName))}</div>
 
-              <p class="jp-cert-body">${escapeHtml(this.txt(certParagraph))}</p>
+                <p class="jp-cert-desc">${escapeHtml(this.txt(certParagraph))}</p>
 
-              <div class="jp-cert-meta-row">
-                <div class="jp-cert-meta-box">
-                  <span class="jp-meta-lbl">${this.txt('LOGRO ALCANZADO')}</span>
-                  <strong>${this.txt('PROGRAMADOR NIVEL INICIAL')}</strong>
-                </div>
-                <div class="jp-cert-meta-box">
-                  <span class="jp-meta-lbl">${this.txt('FECHA DE APROBACIÓN')}</span>
-                  <strong>${escapeHtml(this.txt(c.dateFormatted))}</strong>
-                </div>
-                <div class="jp-cert-meta-box">
-                  <span class="jp-meta-lbl">${this.txt('DESEMPEÑO EN EXAMEN')}</span>
-                  <strong>${c.score} / ${c.total} (${Math.round((c.score / c.total) * 100)}%)</strong>
+                <div class="jp-cert-meta-row">
+                  <div class="jp-cert-meta-box">
+                    <span class="jp-meta-lbl">${this.txt('GRADO Y DIVISIÓN')}</span>
+                    <strong>${escapeHtml(this.txt(`${gradeDisplay}${c.division ? ` · ${c.division}` : ''}`))}</strong>
+                  </div>
+                  <div class="jp-cert-meta-box">
+                    <span class="jp-meta-lbl">${this.txt('FECHA DE APROBACIÓN')}</span>
+                    <strong>${escapeHtml(this.txt(c.dateFormatted))}</strong>
+                  </div>
+                  <div class="jp-cert-meta-box">
+                    <span class="jp-meta-lbl">${this.txt('CALIFICACIÓN OBTENIDA')}</span>
+                    <strong>${c.score} / ${c.total} (${Math.round((c.score / c.total) * 100)}%)</strong>
+                  </div>
                 </div>
               </div>
 
               <div class="jp-cert-footer">
                 <div class="jp-cert-seal-badge">
-                  <span>⭐</span>
-                  <small>${this.txt('NIVEL INICIAL')}</small>
+                  <span>🤖 ⭐</span>
+                  <small>${this.txt('BITY · NIVEL INICIAL')}</small>
+                </div>
+
+                <div class="jp-cert-tech-emblem" aria-hidden="true">
+                  <span>▶ REPETIR</span>
+                  <span>{ } CÓDIGO</span>
                 </div>
 
                 <div class="jp-cert-sign-block">
                   ${sigSvg}
                   <div class="jp-cert-sign-line"></div>
                   <div class="jp-cert-teacher-name">${this.txt('Prof. Ismael Sena')}</div>
-                  <div class="jp-cert-teacher-role">${this.txt('Docente · Firma decorativa de presentación')}</div>
+                  <div class="jp-cert-teacher-role">${this.txt('Docente')}</div>
                 </div>
               </div>
             </div>

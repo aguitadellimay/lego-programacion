@@ -484,9 +484,10 @@
       category: 'instrucciones',
       qType: g === 1 ? 'single' : 'multi',
       multiSelect: g > 1,
+      directionGuide: g > 1,
       hintBadge: g > 1 ? toCase('ELEGÍ TODAS LAS RESPUESTAS CORRECTAS.', g) : null,
       question: g === 1
-        ? '¿QUÉ INSTRUCCIÓN MUEVE A BITY HACIA ABAJO?'
+        ? '¿QUÉ INSTRUCCIÓN MUEVE A BITY EN HORIZONTAL O HACIA ABAJO?'
         : toCase('Marcá todas las órdenes que sirven para mover a Bity en horizontal o vertical:', g),
       options: g === 1
         ? [
