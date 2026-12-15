@@ -192,10 +192,13 @@
     const sy = padY + start.y * cellH + cellH / 2;
     svg += `<circle cx="${sx}" cy="${sy}" r="5" fill="#38bdf8" stroke="#ffffff" stroke-width="1.6"/>`;
 
-    // Bity en su posición actual/final
-    const bPos = sim ? sim.finalPos : start;
+    // Bity en su posición actual/final (o candidata visual si overrideFinalPos está presente)
+    const bPos = config.overrideFinalPos || (sim ? sim.finalPos : start);
     const bx = padX + bPos.x * cellW + cellW / 2;
     const by = padY + bPos.y * cellH + cellH / 2;
+    if (config.overrideFinalPos) {
+      svg += `<circle cx="${bx}" cy="${by}" r="14" fill="rgba(250, 204, 21, 0.22)" stroke="#facc15" stroke-width="1.8" stroke-dasharray="3 2"/>`;
+    }
     svg += `<rect x="${bx - 9}" y="${by - 9}" width="18" height="16" rx="4" fill="#0284c7" stroke="#facc15" stroke-width="2"/>`;
     svg += `<rect x="${bx - 5}" y="${by - 5}" width="3.5" height="3.5" fill="#ffffff"/>`;
     svg += `<rect x="${bx + 1.5}" y="${by - 5}" width="3.5" height="3.5" fill="#ffffff"/>`;
@@ -203,7 +206,9 @@
     const startLbl = toCase('● Inicio', grade);
     const bityLbl = toCase('🤖 Bity', grade);
     const goalLbl = target ? toCase(`  ${targetIcon} Meta`, grade) : '';
-    const legendText = sim ? `${startLbl}   ${bityLbl} (${sim.moveCount} pasos)${goalLbl}` : `${bityLbl}   ${goalLbl}`;
+    const legendText = config.overrideFinalPos
+      ? toCase(`${startLbl}   🤖 Posición final (C${bPos.x + 1}, F${bPos.y + 1})`, grade)
+      : (sim ? `${startLbl}   ${bityLbl} (${sim.moveCount} pasos)${goalLbl}` : `${bityLbl}   ${goalLbl}`);
     svg += `<text x="${padX}" y="${height - 5}" font-size="9.5" font-weight="700" fill="#cbd5e1">${toCase(legendText, grade)}</text>`;
     svg += `</svg>`;
     return svg;
@@ -361,6 +366,37 @@
       category,
       qType: 'repeat_multi_visual',
       multiSelect: false,
+      codeSnippet: formatCodeLines(instructions, grade),
+      question: toCase(prompt, grade),
+      options: opts,
+      explanation: toCase(explanation, grade)
+    };
+  }
+
+  function buildFinalCellQuestion({ id, grade, category, map, instructions, prompt, candidateCells, explanation, isAdvancedChallenge = false }) {
+    const realSim = simulateGridProgram(map.start, map.cols, map.rows, instructions, { obstacles: map.obstacles, gifts: map.gifts });
+    if (realSim.hitWall || realSim.hitObstacle) {
+      throw new Error(`Invalid final cell question ${id}: program hits wall or obstacle`);
+    }
+    const opts = candidateCells.map(cell => {
+      const isMatch = cell.x === realSim.finalPos.x && cell.y === realSim.finalPos.y;
+      return {
+        caption: toCase(cell.caption || `Columna ${cell.x + 1}, Fila ${cell.y + 1}`, grade),
+        svgHtml: renderGridSvg({ ...map, overrideFinalPos: { x: cell.x, y: cell.y } }, grade),
+        isCorrect: isMatch
+      };
+    });
+    if (opts.filter(o => o.isCorrect).length !== 1) {
+      throw new Error(`Invalid final cell question ${id}: expected exactly 1 matching cell for (${realSim.finalPos.x},${realSim.finalPos.y})`);
+    }
+    return {
+      id,
+      grade,
+      category,
+      isAdvancedChallenge,
+      qType: 'repeat_multi_visual',
+      multiSelect: false,
+      mapSvg: renderGridSvg({ ...map }, grade),
       codeSnippet: formatCodeLines(instructions, grade),
       question: toCase(prompt, grade),
       options: opts,
@@ -908,6 +944,253 @@
       });
     }
 
+    // -------------------------------------------------------------------
+    // 5. AMPLIACIÓN DE DIFICULTAD PROGRESIVA (3.º, 4.º y 5.º GRADO: +3 por grado)
+    //    Validación estricta por simulación real de cada tablero e instrucción
+    // -------------------------------------------------------------------
+    if (g === 3) {
+      // 3.º Ej. 1: ¿Dónde termina Bity? (tablero + código con REPETIR + 4 opciones visuales)
+      bank.push(buildFinalCellQuestion({
+        id: 'jp_g3_adv_where_ends',
+        grade: 3,
+        category: 'interpretacion',
+        isAdvancedChallenge: true,
+        map: { cols: 5, rows: 4, start: { x: 0, y: 3 }, obstacles: [{ x: 2, y: 1 }] },
+        instructions: [
+          INSTR.UP,
+          { repeat: 3, body: [INSTR.RIGHT] },
+          INSTR.UP
+        ],
+        prompt: 'Ejercicio de desafío: ¿Dónde termina Bity después de ejecutar todo el código?',
+        candidateCells: [
+          { x: 3, y: 1, caption: 'Sube 1, avanza 3 a la derecha y sube 1 más (Columna 4, Fila 2).' },
+          { x: 3, y: 2, caption: 'Termina en Columna 4, Fila 3 sin subir al final.' },
+          { x: 4, y: 1, caption: 'Llega hasta la última columna (Columna 5, Fila 2).' },
+          { x: 2, y: 2, caption: 'Avanza solo 2 pasos a la derecha (Columna 3, Fila 3).' }
+        ],
+        explanation: 'Desde abajo a la izquierda: sube 1 casilla, avanza 3 a la derecha por el bloque REPETIR y vuelve a subir 1 casilla (Columna 4, Fila 2).'
+      }));
+
+      // 3.º Ej. 2: Contá los movimientos (movimientos sueltos + REPETIR + acción no motriz PINTAR ROJO)
+      const g3CountInstr = [
+        INSTR.RIGHT,
+        { repeat: 3, body: [INSTR.UP, INSTR.PAINT_RED, INSTR.RIGHT] },
+        INSTR.DOWN
+      ];
+      const g3CountSim = simulateGridProgram({ x: 0, y: 4 }, 6, 5, g3CountInstr);
+      if (g3CountSim.hitWall || g3CountSim.moveCount !== 8) {
+        throw new Error(`Invalid g3_adv_count_moves simulation: moveCount=${g3CountSim.moveCount}`);
+      }
+      bank.push({
+        id: 'jp_g3_adv_count_moves',
+        grade: 3,
+        category: 'repeticiones',
+        isAdvancedChallenge: true,
+        qType: 'single',
+        multiSelect: false,
+        codeSnippet: formatCodeLines(g3CountInstr, 3),
+        question: 'Contá los movimientos: ¿cuántos desplazamientos de casilla realiza Bity en total (sin contar PINTAR ROJO)?',
+        options: [
+          { text: `${g3CountSim.moveCount} movimientos en total.`, isCorrect: true },
+          { text: '5 movimientos en total.', isCorrect: false },
+          { text: '11 movimientos en total.', isCorrect: false },
+          { text: '6 movimientos en total.', isCorrect: false }
+        ],
+        explanation: 'Hace 1 movimiento inicial + (2 movimientos × 3 repeticiones = 6) + 1 movimiento final = 8 movimientos (PINTAR ROJO pinta la casilla, no avanza).'
+      });
+
+      // 3.º Ej. 3: Encontrá el error de orden en la secuencia
+      const g3ErrMap = { cols: 5, rows: 4, start: { x: 0, y: 3 }, target: { x: 3, y: 1 }, obstacles: [{ x: 1, y: 3 }, { x: 2, y: 2 }], targetIcon: '⭐' };
+      const g3Broken = [INSTR.RIGHT, { repeat: 2, body: [INSTR.UP] }, { repeat: 2, body: [INSTR.RIGHT] }];
+      const g3Fixed = [{ repeat: 2, body: [INSTR.UP] }, INSTR.RIGHT, { repeat: 2, body: [INSTR.RIGHT] }];
+      const g3BrokenSim = simulateGridProgram(g3ErrMap.start, g3ErrMap.cols, g3ErrMap.rows, g3Broken, { obstacles: g3ErrMap.obstacles });
+      const g3FixedSim = simulateGridProgram(g3ErrMap.start, g3ErrMap.cols, g3ErrMap.rows, g3Fixed, { obstacles: g3ErrMap.obstacles });
+      if (!g3BrokenSim.hitObstacle || g3FixedSim.hitObstacle || g3FixedSim.finalPos.x !== 3 || g3FixedSim.finalPos.y !== 1) {
+        throw new Error('Invalid g3_adv_find_error simulation');
+      }
+      bank.push({
+        id: 'jp_g3_adv_find_error',
+        grade: 3,
+        category: 'algoritmos',
+        isAdvancedChallenge: true,
+        qType: 'single',
+        multiSelect: false,
+        mapSvg: renderGridSvg(g3ErrMap, 3),
+        codeSnippet: formatCodeLines(g3Broken, 3),
+        question: 'Encontrá el error: Bity intenta llegar a la estrella, pero choca con la roca al empezar. ¿Qué orden debemos corregir?',
+        options: [
+          { text: 'Mover el primer MOVER HACIA LA DERECHA. para que se ejecute DESPUÉS de REPETIR 2 VECES: MOVER HACIA ARRIBA.', isCorrect: true },
+          { text: 'Cambiar MOVER HACIA ARRIBA. por MOVER HACIA ABAJO.', isCorrect: false },
+          { text: 'Aumentar el último bloque a REPETIR 4 VECES.', isCorrect: false },
+          { text: 'Agregar AGARRAR REGALO. antes del primer movimiento.', isCorrect: false }
+        ],
+        explanation: 'Al subir primero 2 casillas, Bity esquiva la roca de abajo y luego avanza los 3 pasos hacia la derecha hasta la estrella.'
+      });
+    }
+
+    if (g === 4) {
+      // 4.º Ej. 1: Interpretá un código combinado (antes, dentro con 2 instrucciones, y después de REPETIR)
+      bank.push(buildFinalCellQuestion({
+        id: 'jp_g4_adv_combined_code',
+        grade: 4,
+        category: 'interpretacion',
+        isAdvancedChallenge: true,
+        map: { cols: 6, rows: 5, start: { x: 0, y: 4 }, obstacles: [{ x: 2, y: 3 }, { x: 1, y: 1 }] },
+        instructions: [
+          INSTR.UP,
+          { repeat: 2, body: [INSTR.RIGHT, INSTR.UP] },
+          INSTR.RIGHT,
+          INSTR.DOWN
+        ],
+        prompt: 'Interpretá el código combinado (antes, dentro y después de REPETIR). ¿Cuál será la posición final de Bity?',
+        candidateCells: [
+          { x: 3, y: 2, caption: 'Posición final en Columna 4, Fila 3.' },
+          { x: 3, y: 1, caption: 'Posición final en Columna 4, Fila 2.' },
+          { x: 2, y: 2, caption: 'Posición final en Columna 3, Fila 3.' },
+          { x: 4, y: 2, caption: 'Posición final en Columna 5, Fila 3.' }
+        ],
+        explanation: 'Sube 1 (Col 1, Fila 4), luego REPETIR 2 VECES [Derecha + Arriba] lo lleva a (Col 3, Fila 2), avanza 1 a la derecha (Col 4, Fila 2) y baja 1 (Col 4, Fila 3).'
+      }));
+
+      // 4.º Ej. 2: ¿Cuántas veces se ejecuta? (dos bloques REPETIR independientes con distintas instrucciones)
+      const g4LoopsInstr = [
+        INSTR.RIGHT,
+        { repeat: 3, body: [INSTR.PAINT_RED, INSTR.UP, INSTR.RIGHT] },
+        { repeat: 2, body: [INSTR.RIGHT, INSTR.PAINT_BLACK, INSTR.DOWN] }
+      ];
+      const g4LoopsSim = simulateGridProgram({ x: 0, y: 4 }, 7, 5, g4LoopsInstr);
+      const g4BlackCount = Object.values(g4LoopsSim.paints).filter(v => v === 'black').length;
+      if (g4LoopsSim.hitWall || g4LoopsSim.moveCount !== 11 || g4BlackCount !== 2) {
+        throw new Error(`Invalid g4_adv_two_loops simulation: moves=${g4LoopsSim.moveCount}, black=${g4BlackCount}`);
+      }
+      bank.push({
+        id: 'jp_g4_adv_two_loops',
+        grade: 4,
+        category: 'repeticiones',
+        isAdvancedChallenge: true,
+        qType: 'single',
+        multiSelect: false,
+        codeSnippet: formatCodeLines(g4LoopsInstr, 4),
+        question: 'Analizá los dos bloques REPETIR independientes. ¿Cuántos movimientos realiza Bity en total y cuántas casillas pinta de negro?',
+        options: [
+          { text: `${g4LoopsSim.moveCount} movimientos en total y ${g4BlackCount} casillas pintadas de negro.`, isCorrect: true },
+          { text: '16 movimientos en total y 3 casillas pintadas de negro.', isCorrect: false },
+          { text: '6 movimientos en total y 5 casillas pintadas de negro.', isCorrect: false },
+          { text: '9 movimientos en total y 1 casilla pintada de negro.', isCorrect: false }
+        ],
+        explanation: '1 paso inicial + (2 pasos × 3 vueltas = 6) + (2 pasos × 2 vueltas = 4) = 11 movimientos; PINTAR NEGRO está solo en el segundo REPETIR (2 veces).'
+      });
+
+      // 4.º Ej. 3: Corregí el programa (error en cantidad de repeticiones / obstáculos)
+      const g4FixMap = { cols: 6, rows: 5, start: { x: 0, y: 4 }, target: { x: 4, y: 1 }, obstacles: [{ x: 2, y: 4 }, { x: 5, y: 1 }], targetIcon: '⭐' };
+      const g4Broken = [{ repeat: 2, body: [INSTR.UP] }, { repeat: 4, body: [INSTR.RIGHT] }];
+      const g4Fixed = [{ repeat: 3, body: [INSTR.UP] }, { repeat: 4, body: [INSTR.RIGHT] }];
+      const g4BrokenSim = simulateGridProgram(g4FixMap.start, g4FixMap.cols, g4FixMap.rows, g4Broken, { obstacles: g4FixMap.obstacles });
+      const g4FixedSim = simulateGridProgram(g4FixMap.start, g4FixMap.cols, g4FixMap.rows, g4Fixed, { obstacles: g4FixMap.obstacles });
+      if (g4BrokenSim.finalPos.y === 1 || g4FixedSim.hitObstacle || g4FixedSim.finalPos.x !== 4 || g4FixedSim.finalPos.y !== 1) {
+        throw new Error('Invalid g4_adv_fix_program simulation');
+      }
+      bank.push({
+        id: 'jp_g4_adv_fix_program',
+        grade: 4,
+        category: 'algoritmos',
+        isAdvancedChallenge: true,
+        qType: 'single',
+        multiSelect: false,
+        mapSvg: renderGridSvg(g4FixMap, 4),
+        codeSnippet: formatCodeLines(g4Broken, 4),
+        question: 'Corregí el programa: con estas instrucciones Bity queda una fila por debajo de la estrella. ¿Qué modificación soluciona el recorrido sin chocar rocas?',
+        options: [
+          { text: 'Cambiar REPETIR 2 VECES por REPETIR 3 VECES en el primer bloque (subida).', isCorrect: true },
+          { text: 'Cambiar el segundo bloque REPETIR 4 VECES por REPETIR 5 VECES.', isCorrect: false },
+          { text: 'Mover el bloque REPETIR 4 VECES: MOVER HACIA LA DERECHA. al principio.', isCorrect: false },
+          { text: 'Cambiar MOVER HACIA ARRIBA. por MOVER HACIA ABAJO.', isCorrect: false }
+        ],
+        explanation: 'Con REPETIR 3 VECES sube hasta la fila de la estrella y luego avanza 4 lugares justos sin chocar con la roca final ni con la de abajo.'
+      });
+    }
+
+    if (g === 5) {
+      // 5.º Ej. 1: Analizá el programa completo (3+ tipos de instrucciones + tablero con regalo, pintura y meta)
+      const g5FullMap = { cols: 6, rows: 5, start: { x: 0, y: 4 }, target: { x: 4, y: 1 }, obstacles: [{ x: 3, y: 4 }, { x: 1, y: 2 }], gifts: [{ x: 2, y: 2 }], targetIcon: '⭐' };
+      const g5FullInstr = [
+        { repeat: 2, body: [INSTR.RIGHT, INSTR.UP] },
+        INSTR.GRAB_GIFT,
+        INSTR.PAINT_BLACK,
+        { repeat: 2, body: [INSTR.RIGHT] },
+        INSTR.UP
+      ];
+      const g5FullSim = simulateGridProgram(g5FullMap.start, g5FullMap.cols, g5FullMap.rows, g5FullInstr, { obstacles: g5FullMap.obstacles, gifts: g5FullMap.gifts });
+      if (g5FullSim.hitWall || g5FullSim.hitObstacle || g5FullSim.finalPos.x !== 4 || g5FullSim.finalPos.y !== 1 || !g5FullSim.collectedGifts.has('2,2') || g5FullSim.paints['2,2'] !== 'black') {
+        throw new Error('Invalid g5_adv_full_program simulation');
+      }
+      bank.push({
+        id: 'jp_g5_adv_full_program',
+        grade: 5,
+        category: 'interpretacion',
+        isAdvancedChallenge: true,
+        qType: 'single',
+        multiSelect: false,
+        mapSvg: renderGridSvg(g5FullMap, 5),
+        codeSnippet: formatCodeLines(g5FullInstr, 5),
+        question: 'Analizá el programa completo siguiendo el tablero paso a paso. ¿Dónde termina Bity y qué consigue hacer?',
+        options: [
+          { text: 'Recoge el regalo, pinta esa casilla de negro y alcanza la estrella en la fila superior.', isCorrect: true },
+          { text: 'Choca contra la primera roca y no llega hasta el regalo.', isCorrect: false },
+          { text: 'Recoge el regalo pero queda detenido una casilla debajo de la estrella.', isCorrect: false },
+          { text: 'Llega hasta la estrella pasando por encima del regalo sin recogerlo.', isCorrect: false }
+        ],
+        explanation: 'Las 2 escaleras (Derecha+Arriba) lo llevan justo al regalo (Col 3, Fila 3), lo recoge, pinta esa casilla de negro y luego avanza 2 a la derecha y 1 arriba hasta la estrella.'
+      });
+
+      // 5.º Ej. 2: Compará dos programas A y B frente al mismo tablero y meta
+      const g5CmpMap = { cols: 6, rows: 5, start: { x: 0, y: 4 }, target: { x: 4, y: 2 }, obstacles: [{ x: 0, y: 3 }, { x: 3, y: 3 }], targetIcon: '⭐' };
+      const g5ProgA = [{ repeat: 2, body: [INSTR.UP, INSTR.RIGHT] }, { repeat: 2, body: [INSTR.RIGHT] }];
+      const g5ProgB = [{ repeat: 2, body: [INSTR.RIGHT, INSTR.UP] }, { repeat: 2, body: [INSTR.RIGHT] }];
+      const g5SimA = simulateGridProgram(g5CmpMap.start, g5CmpMap.cols, g5CmpMap.rows, g5ProgA, { obstacles: g5CmpMap.obstacles });
+      const g5SimB = simulateGridProgram(g5CmpMap.start, g5CmpMap.cols, g5CmpMap.rows, g5ProgB, { obstacles: g5CmpMap.obstacles });
+      if (!g5SimA.hitObstacle || g5SimB.hitObstacle || g5SimB.hitWall || g5SimB.finalPos.x !== 4 || g5SimB.finalPos.y !== 2) {
+        throw new Error('Invalid g5_adv_compare_ab simulation');
+      }
+      bank.push({
+        id: 'jp_g5_adv_compare_ab',
+        grade: 5,
+        category: 'repeticiones',
+        isAdvancedChallenge: true,
+        qType: 'single',
+        multiSelect: false,
+        mapSvg: renderGridSvg(g5CmpMap, 5),
+        codeSnippet: `PROGRAMA A:\n${formatCodeLines(g5ProgA, 5)}\n\nPROGRAMA B:\n${formatCodeLines(g5ProgB, 5)}`,
+        question: 'Compará el Programa A y el Programa B intentando llegar a la estrella en este tablero:',
+        options: [
+          { text: 'Solamente el programa B es correcto.', isCorrect: true },
+          { text: 'Los dos programas llegan al mismo resultado.', isCorrect: false },
+          { text: 'Solamente el programa A es correcto.', isCorrect: false },
+          { text: 'Ninguno de los dos es correcto.', isCorrect: false }
+        ],
+        explanation: 'Aunque ambos suman 4 derecha y 2 arriba, el Programa A intenta subir primero y choca contra la roca de arriba del inicio; el B va primero a la derecha y esquiva todas las rocas.'
+      });
+
+      // 5.º Ej. 3: Diseñá la solución correcta (4 programas con IGUAL cantidad total de pasos: 4 derecha + 3 arriba; solo 1 evita las rocas)
+      bank.push({
+        ...buildRouteQuestion({
+          id: 'jp_g5_adv_design_solution',
+          grade: 5,
+          category: 'algoritmos',
+          map: { cols: 6, rows: 5, start: { x: 0, y: 4 }, target: { x: 4, y: 1 }, obstacles: [{ x: 1, y: 4 }, { x: 2, y: 3 }, { x: 4, y: 2 }], targetIcon: '⭐' },
+          prompt: 'Todos estos programas realizan 4 pasos a la derecha y 3 hacia arriba. ¿Cuál es el ÚNICO que esquiva las rocas y llega a la estrella?',
+          sequences: [
+            { instructions: [{ repeat: 2, body: [INSTR.UP] }, { repeat: 3, body: [INSTR.RIGHT] }, INSTR.UP, INSTR.RIGHT] },
+            { instructions: [INSTR.RIGHT, { repeat: 3, body: [INSTR.UP, INSTR.RIGHT] }] },
+            { instructions: [INSTR.UP, { repeat: 2, body: [INSTR.RIGHT] }, { repeat: 2, body: [INSTR.UP, INSTR.RIGHT] }] },
+            { instructions: [{ repeat: 2, body: [INSTR.UP] }, { repeat: 4, body: [INSTR.RIGHT] }, INSTR.UP] }
+          ],
+          explanation: 'No alcanza con contar movimientos: hay que subir 2, avanzar 3 a la derecha, subir 1 antes de la roca derecha y dar el último paso hasta la estrella.'
+        }),
+        isAdvancedChallenge: true
+      });
+    }
+
     return bank;
   }
 
@@ -1068,7 +1351,13 @@
 
     Object.entries(quota).forEach(([cat, needed], catIdx) => {
       const catPool = fullBank.filter(q => q.category === cat);
-      const fresh = shuffleArray(catPool.filter(q => !previousIds.has(q.id) && !usedIds.has(q.id)));
+      const freshAll = shuffleArray(catPool.filter(q => !previousIds.has(q.id) && !usedIds.has(q.id)));
+      // En 3.º, 4.º y 5.º grado, priorizar sin repetir los nuevos desafíos avanzados distribuyéndolos entre intentos
+      const freshAdv = freshAll.filter(q => q.isAdvancedChallenge);
+      const freshBase = freshAll.filter(q => !q.isAdvancedChallenge);
+      const fresh = attemptNumber === 1 && freshAdv.length > 0 && (catIdx + attemptNumber) % 2 === 1
+        ? [...freshAdv.slice(0, 1), ...shuffleArray([...freshBase, ...freshAdv.slice(1)])]
+        : (attemptNumber >= 2 && freshAdv.length > 0 ? [...freshAdv, ...freshBase] : freshAll);
       const fallback = shuffleArray(catPool.filter(q => !usedIds.has(q.id)));
       const picked = [];
 
