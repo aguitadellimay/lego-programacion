@@ -538,6 +538,13 @@
 
       const isG1 = this.getActiveGrade() === 1;
       mount.className = `jp-root ${isG1 ? 'jp-grade-one' : ''} ${this.state.view === 'certificate' ? 'jp-cert-mode' : ''}`;
+      if (typeof mount.setAttribute === 'function') {
+        mount.setAttribute('data-jp-view', this.state.view || 'welcome');
+      }
+      const hostScreen = document.getElementById('screen-jovenes-programadores');
+      if (hostScreen && typeof hostScreen.setAttribute === 'function') {
+        hostScreen.setAttribute('data-jp-view', this.state.view || 'welcome');
+      }
 
       if (this.state.view === 'welcome') {
         mount.innerHTML = this.renderWelcomeHtml();
@@ -554,6 +561,10 @@
       } else if (this.state.view === 'certificate') {
         mount.innerHTML = this.renderCertificateHtml();
         this.bindCertificateEvents();
+      }
+
+      if (root.magicSantaManager && typeof root.magicSantaManager.updateDecorationContext === 'function') {
+        root.magicSantaManager.updateDecorationContext();
       }
     }
 

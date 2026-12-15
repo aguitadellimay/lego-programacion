@@ -1888,12 +1888,13 @@ body {
 /* 3. Guirnalda superior con luces navideñas que titilan de forma natural y desfasada */
 .xmas-top-garland-bar {
   position: fixed;
-  top: 66px;
+  top: var(--xmas-header-bottom, 74px);
   left: 0;
   width: 100%;
-  height: 36px;
+  height: 30px;
   z-index: 945;
-  opacity: 0.92;
+  opacity: 0.88;
+  pointer-events: none !important;
   filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
 }
 
@@ -1929,11 +1930,12 @@ body {
 /* 5. Adornos de esquinas superiores (Campanitas, Ramas de Pino, Corona y Bastón de Caramelo) */
 .xmas-corner-ornament {
   position: fixed;
-  top: 64px;
-  width: 112px;
-  height: 94px;
+  top: var(--xmas-header-bottom, 74px);
+  width: 102px;
+  height: 84px;
   z-index: 946;
-  opacity: 0.92;
+  opacity: 0.88;
+  pointer-events: none !important;
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
@@ -1967,23 +1969,132 @@ body {
   100% { opacity: 1; transform: scale(1.18); filter: drop-shadow(0 0 6px #fde047); }
 }
 
-/* 2. Árbol de Navidad más grande e interactivo (Más del doble del tamaño original: 312x412px) */
+/* 2. Árbol de Navidad grande e interactivo (ubicado únicamente en espacios libres sin superponer módulos) */
 .xmas-permanent-tree-dock {
   position: fixed;
   bottom: 8px;
   z-index: 942;
+  pointer-events: none !important;
   transition: transform 0.3s ease, opacity 0.3s ease, width 0.3s ease, height 0.3s ease;
   filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.6));
 }
 
 .tree-dock-left {
   left: 10px;
-  width: 312px;
-  height: 438px;
+  width: 256px;
+  height: 360px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
+}
+
+.xmas-tree-visual-stage,
+.xmas-permanent-tree-svg,
+.xmas-secondary-scene-svg {
+  pointer-events: none !important;
+}
+
+/* Estado oculto automático (exámenes, formularios, certificados o pantallas sin margen libre) */
+.xmas-tree-hidden .tree-dock-left,
+.xmas-tree-hidden .tree-dock-right,
+.xmas-tree-hidden .xmas-corner-ornament,
+.xmas-tree-hidden .xmas-top-garland-bar,
+.xmas-dock-hidden {
+  display: none !important;
+}
+
+.xmas-global-ambience-root[data-active-screen="screen-jovenes-programadores"] .xmas-global-snow-container {
+  opacity: 0.35;
+}
+
+/* Franja decorativa en flujo dentro del Home cuando el ancho de pantalla no deja margen lateral libre */
+.xmas-home-inline-dock {
+  display: none;
+  width: 100%;
+  max-width: 1180px;
+  margin: 28px auto 6px;
+  padding: 20px 24px;
+  box-sizing: border-box;
+  border-radius: 24px;
+  background: linear-gradient(135deg, rgba(13, 34, 56, 0.88) 0%, rgba(20, 51, 82, 0.88) 60%, rgba(22, 91, 51, 0.42) 100%);
+  border: 2px solid rgba(255, 215, 0, 0.42);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  position: relative;
+  z-index: 10;
+}
+
+.xmas-home-inline-dock.visible {
+  display: block;
+}
+
+.xmas-home-inline-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 32px;
+}
+
+.xmas-permanent-tree-dock.tree-inflow-home {
+  position: relative !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  z-index: 10 !important;
+  opacity: 1 !important;
+  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.45));
+}
+
+.tree-dock-left.tree-inflow-home {
+  width: 268px !important;
+  height: 365px !important;
+}
+
+.tree-dock-right.tree-inflow-home {
+  width: 195px !important;
+  height: 175px !important;
+  display: block !important;
+}
+
+@media (max-width: 900px) {
+  .xmas-top-garland-bar,
+  .xmas-corner-ornament {
+    display: none !important;
+  }
+  .tree-dock-left.tree-inflow-home {
+    width: 228px !important;
+    height: 315px !important;
+  }
+  .tree-dock-right.tree-inflow-home {
+    width: 158px !important;
+    height: 142px !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .xmas-home-inline-dock {
+    padding: 16px 14px;
+    margin-top: 22px;
+  }
+  .tree-dock-left.tree-inflow-home {
+    width: 205px !important;
+    height: 290px !important;
+  }
+  .tree-dock-right.tree-inflow-home {
+    display: none !important;
+  }
+}
+
+@media print {
+  .xmas-global-ambience-root,
+  .xmas-home-inline-dock,
+  .xmas-permanent-tree-dock,
+  .magic-santa-overlay,
+  .christmas-snow-layer {
+    display: none !important;
+    visibility: hidden !important;
+  }
 }
 
 .xmas-tree-visual-stage {
@@ -2292,16 +2403,6 @@ body {
     max-width: 920px !important;
     gap: 20px !important;
   }
-
-  .tree-dock-left {
-    width: 246px;
-    height: 348px;
-  }
-
-  .tree-dock-right {
-    width: 132px;
-    height: 120px;
-  }
 }
 
 @media (max-width: 900px) {
@@ -2354,33 +2455,14 @@ body {
     right: 3%;
   }
 
-  /* En tablets reducimos el árbol sin perder el botón de luces ni el contador de regalos */
-  .tree-dock-left {
-    width: 184px;
-    height: 264px;
-    bottom: 6px;
-    left: 6px;
-    opacity: 0.94;
-  }
-
-  .xmas-global-ambience-root.context-workspace .tree-dock-left {
-    width: 146px;
-    height: 212px;
-  }
-
-  .tree-dock-right {
+  /* En tablets ocultamos el árbol fijo lateral si no hay margen y mantenemos el in-flow en Home */
+  .xmas-global-ambience-root .tree-dock-right {
     display: none !important;
   }
 
-  .xmas-corner-ornament {
-    width: 68px;
-    height: 58px;
-    top: 86px;
-  }
-
+  .xmas-corner-ornament,
   .xmas-top-garland-bar {
-    top: 88px;
-    height: 22px;
+    display: none !important;
   }
 
   .santa-flight-wrapper {
@@ -2426,29 +2508,11 @@ body {
     padding: 7px 12px;
   }
 
-  /* En celulares, el árbol se adapta y en actividades se compacta sin tapar mapas ni botones */
-  .tree-dock-left {
-    width: 142px;
-    height: 208px;
-    left: 4px;
-    bottom: 4px;
-    opacity: 0.92;
-  }
-
+  /* En celulares, evitar árbol flotante fijo sobre contenido interactivo */
   .btn-xmas-tree-lights,
   .xmas-tree-gifts-counter-badge {
-    font-size: 0.62rem;
-    padding: 3px 7px;
-  }
-
-  .xmas-global-ambience-root.context-workspace .tree-dock-left {
-    width: 112px;
-    height: 162px;
-    opacity: 0.85;
-  }
-
-  .xmas-global-ambience-root.context-workspace .xmas-corner-ornament {
-    display: none !important;
+    font-size: 0.68rem;
+    padding: 4px 8px;
   }
 
   .santa-flight-wrapper {

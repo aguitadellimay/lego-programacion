@@ -808,39 +808,278 @@
     }
 
     // =========================================================================
-    // 2. ADAPTACIÓN INTELIGENTE SEGÚN LA PANTALLA ACTIVA
+    // 2. ADAPTACIÓN INTELIGENTE SEGÚN LA PANTALLA ACTIVA Y ESPACIO DISPONIBLE
     // =========================================================================
+    ensureHomeInlineShowcase() {
+      if (typeof document === 'undefined') return null;
+      let dock = document.getElementById('xmas-home-inline-dock');
+      if (dock) return dock;
+
+      const homeWrapper = document.querySelector('#screen-home .home-screen-wrapper');
+      if (!homeWrapper) return null;
+
+      dock = document.createElement('section');
+      dock.id = 'xmas-home-inline-dock';
+      dock.className = 'xmas-home-inline-dock';
+      dock.setAttribute('aria-label', 'Escena navideña interactiva');
+      dock.innerHTML = '<div class="xmas-home-inline-stage" id="xmas-home-inline-stage"></div>';
+      homeWrapper.appendChild(dock);
+      return dock;
+    }
+
+    isFocusExamOrFormContext(screenId) {
+      if (screenId === 'screen-arena-bity' || screenId === 'screen-editor') {
+        return true;
+      }
+      if (screenId === 'screen-jovenes-programadores') {
+        const sc = document.getElementById('screen-jovenes-programadores');
+        const mount = document.getElementById('jovenes-programadores-mount');
+        const jpView = (mount && mount.getAttribute('data-jp-view')) || (sc && sc.getAttribute('data-jp-view')) || 'welcome';
+        // Ocultar siempre en formulario de bienvenida, examen completo, revisión de respuestas, resultados y certificado
+        return ['welcome', 'exam', 'result', 'certificate'].includes(jpView);
+      }
+      return false;
+    }
+
+    measureFreeLateralGutters(activeScreen, screenId) {
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+      if (!activeScreen || typeof activeScreen.getBoundingClientRect !== 'function') {
+        return { freeLeft: 0, freeRight: 0 };
+      }
+
+      const selectorsByScreen = {
+        'screen-home': ['.magic-portals-grid', '.hero-christmas-banner', '.magic-hero-header'],
+        'screen-jovenes-programadores': ['.jp-root', '#jovenes-programadores-mount'],
+        'screen-coding-grades': ['.coding-grades-grid', '.coding-header-box'],
+        'screen-coding-syllabus': ['.coding-syllabus-grid', '.coding-header-box'],
+        'screen-grades': ['.grades-grid', '.grades-header-box'],
+        'screen-coding-algorithms': ['.algorithms-container', '.alg-main-workspace'],
+        'screen-coding-repeticiones': ['.rep-main-shell', '.rep-workspace'],
+        'screen-coding-topic': ['.coding-topic-container', '.coding-screen-wrapper > div'],
+        'screen-coding-adventure': ['.adventure-container', '.adventure-screen-wrapper > div'],
+        'screen-bityblockly': ['.bityblockly-container', '#screen-bityblockly > div']
+      };
+
+      const selectors = selectorsByScreen[screenId] || [];
+      let minLeft = vw;
+      let maxRight = 0;
+      let measured = false;
+
+      selectors.forEach((sel) => {
+        const el = activeScreen.querySelector(sel);
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          if (rect && rect.width > 0 && rect.height > 0) {
+            minLeft = Math.min(minLeft, rect.left);
+            maxRight = Math.max(maxRight, rect.right);
+            measured = true;
+          }
+        }
+      });
+
+      if (!measured) {
+        Array.from(activeScreen.children || []).forEach((child) => {
+          if (child.id === 'xmas-home-inline-dock') return;
+          const rect = child.getBoundingClientRect();
+          if (rect && rect.width > 0) {
+            minLeft = Math.min(minLeft, rect.left);
+            maxRight = Math.max(maxRight, rect.right);
+            measured = true;
+          }
+        });
+      }
+
+      if (!measured) {
+        return { freeLeft: 0, freeRight: 0 };
+      }
+
+      return {
+        freeLeft: Math.max(0, Math.round(minLeft)),
+        freeRight: Math.max(0, Math.round(vw - maxRight))
+      };
+    }
+
+    updateDecorationContext() {
+      if (typeof document === 'undefined' || !this.ambienceRoot) return;
+
+      const activeScreen = document.querySelector('.screen.active');
+      const screenId = activeScreen ? activeScreen.id : 'screen-home';
+      this.currentScreenId = screenId;
+
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+      const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+      const isHome = screenId === 'screen-home';
+      const isFocusBlocked = this.isFocusExamOrFormContext(screenId);
+
+      // Posicionar guirnalda y adornos de esquina exactamente debajo de .app-header real
+      const appHeader = document.querySelector('.app-header');
+      if (appHeader) {
+        const hRect = appHeader.getBoundingClientRect();
+        if (hRect && hRect.bottom > 0) {
+          this.ambienceRoot.style.setProperty('--xmas-header-bottom', `${Math.round(hRect.bottom)}px`);
+        }
+      }
+
+      const leftTreeEl = document.getElementById('xmas-permanent-tree-left');
+      const rightVillageEl = document.getElementById('xmas-permanent-decor-right');
+      const inlineDock = this.ensureHomeInlineShowcase();
+      const inlineStage = document.getElementById('xmas-home-inline-stage');
+
+      const isWorkspaceScreen = [
+        'screen-coding-topic',
+        'screen-coding-algorithms',
+        'screen-coding-repeticiones',
+        'screen-coding-adventure',
+        'screen-bityblockly',
+        'screen-game',
+        'screen-editor',
+        'screen-jovenes-programadores'
+      ].includes(screenId);
+
+      this.ambienceRoot.classList.toggle('context-workspace', isWorkspaceScreen);
+      this.ambienceRoot.classList.toggle('context-home', isHome);
+      this.ambienceRoot.classList.toggle('context-exam-focus', isFocusBlocked);
+      this.ambienceRoot.setAttribute('data-active-screen', screenId);
+
+      // Si entramos a un examen / certificado mientras Papá Noel vuela, retirar trineo inmediatamente
+      if (isFocusBlocked && this.isFlying) {
+        this.removeCurrentFlyer();
+      }
+
+      // 1) Contexto examen / formulario / resultado / certificado / Arena Bity -> ocultar árbol y adornos de esquina
+      if (isFocusBlocked) {
+        this.ambienceRoot.classList.add('xmas-tree-hidden');
+        if (leftTreeEl && leftTreeEl.parentElement !== this.ambienceRoot) {
+          leftTreeEl.classList.remove('tree-inflow-home');
+          leftTreeEl.style.width = '';
+          leftTreeEl.style.height = '';
+          this.ambienceRoot.appendChild(leftTreeEl);
+        }
+        if (rightVillageEl && rightVillageEl.parentElement !== this.ambienceRoot) {
+          rightVillageEl.classList.remove('tree-inflow-home');
+          this.ambienceRoot.appendChild(rightVillageEl);
+        }
+        if (inlineDock) inlineDock.classList.remove('visible');
+        return;
+      }
+
+      this.ambienceRoot.classList.remove('xmas-tree-hidden');
+      const { freeLeft, freeRight } = this.measureFreeLateralGutters(activeScreen, screenId);
+
+      // 2) Pantalla de Inicio (Home):
+      //    Solo usar lateral fijo si realmente hay >= 275px libres a la izquierda sin tocar tarjetas/banners.
+      //    En caso contrario (notebooks, escritorios estándar, tablets y celulares), ubicarlo en flujo debajo de la grilla.
+      if (isHome) {
+        const fitsHomeLeftGutter = freeLeft >= 275 && vh >= 520;
+        const fitsHomeRightGutter = freeRight >= 175 && vh >= 480;
+
+        if (fitsHomeLeftGutter) {
+          if (leftTreeEl) {
+            leftTreeEl.classList.remove('tree-inflow-home', 'xmas-dock-hidden');
+            const w = Math.min(256, freeLeft - 24);
+            leftTreeEl.style.width = `${w}px`;
+            leftTreeEl.style.height = `${Math.round(w * 1.4)}px`;
+            if (leftTreeEl.parentElement !== this.ambienceRoot) {
+              this.ambienceRoot.appendChild(leftTreeEl);
+            }
+          }
+          if (rightVillageEl) {
+            if (rightVillageEl.parentElement !== this.ambienceRoot) {
+              rightVillageEl.classList.remove('tree-inflow-home');
+              this.ambienceRoot.appendChild(rightVillageEl);
+            }
+            rightVillageEl.classList.toggle('xmas-dock-hidden', !fitsHomeRightGutter);
+          }
+          if (inlineDock) inlineDock.classList.remove('visible');
+        } else {
+          // Reubicar en zona decorativa dedicada sin superponer ninguna tarjeta ni botón del Home
+          if (inlineDock && inlineStage && leftTreeEl) {
+            leftTreeEl.classList.add('tree-inflow-home');
+            leftTreeEl.classList.remove('xmas-dock-hidden');
+            leftTreeEl.style.width = '';
+            leftTreeEl.style.height = '';
+            if (leftTreeEl.parentElement !== inlineStage) {
+              inlineStage.appendChild(leftTreeEl);
+            }
+            if (rightVillageEl) {
+              rightVillageEl.classList.add('tree-inflow-home');
+              rightVillageEl.classList.toggle('xmas-dock-hidden', vw < 640);
+              if (rightVillageEl.parentElement !== inlineStage) {
+                inlineStage.appendChild(rightVillageEl);
+              }
+            }
+            inlineDock.classList.add('visible');
+          }
+        }
+        return;
+      }
+
+      // Al salir de Home, devolver el DOM del árbol a ambienceRoot para mantener la propiedad limpia
+      if (inlineDock) inlineDock.classList.remove('visible');
+      if (leftTreeEl && leftTreeEl.parentElement !== this.ambienceRoot) {
+        leftTreeEl.classList.remove('tree-inflow-home');
+        this.ambienceRoot.appendChild(leftTreeEl);
+      }
+      if (rightVillageEl && rightVillageEl.parentElement !== this.ambienceRoot) {
+        rightVillageEl.classList.remove('tree-inflow-home');
+        this.ambienceRoot.appendChild(rightVillageEl);
+      }
+
+      // 3) Otras pantallas (selección de módulos, repaso teórico, programación):
+      //    Mostrar únicamente si el margen lateral libre alcanza para no rozar ningún componente interactivo.
+      const fitsLeftSide = freeLeft >= 205 && vh >= 480;
+      const fitsRightSide = freeRight >= 165 && vh >= 460;
+
+      if (leftTreeEl) {
+        leftTreeEl.classList.toggle('xmas-dock-hidden', !fitsLeftSide);
+        if (fitsLeftSide) {
+          const w = Math.min(184, freeLeft - 24);
+          leftTreeEl.style.width = `${w}px`;
+          leftTreeEl.style.height = `${Math.round(w * 1.42)}px`;
+        } else {
+          leftTreeEl.style.width = '';
+          leftTreeEl.style.height = '';
+        }
+      }
+
+      if (rightVillageEl) {
+        rightVillageEl.classList.toggle('xmas-dock-hidden', !fitsRightSide);
+      }
+    }
+
     observeActiveScreenContext() {
       if (typeof document === 'undefined') return;
 
-      const updateContext = () => {
-        const activeScreen = document.querySelector('.screen.active');
-        const screenId = activeScreen ? activeScreen.id : 'screen-home';
-        this.currentScreenId = screenId;
-
-        if (!this.ambienceRoot) return;
-
-        const isWorkspaceScreen = [
-          'screen-coding-topic',
-          'screen-coding-algorithms',
-          'screen-coding-repeticiones',
-          'screen-coding-adventure',
-          'screen-bityblockly',
-          'screen-game',
-          'screen-editor'
-        ].includes(screenId);
-
-        this.ambienceRoot.classList.toggle('context-workspace', isWorkspaceScreen);
-        this.ambienceRoot.classList.toggle('context-home', !isWorkspaceScreen);
-        this.ambienceRoot.setAttribute('data-active-screen', screenId);
-      };
-
-      updateContext();
+      this.updateDecorationContext();
 
       if (typeof MutationObserver !== 'undefined') {
-        this.screenObserver = new MutationObserver(() => updateContext());
+        let rafPending = false;
+        const scheduleUpdate = () => {
+          if (rafPending) return;
+          rafPending = true;
+          const run = () => {
+            rafPending = false;
+            this.updateDecorationContext();
+          };
+          if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+          else setTimeout(run, 16);
+        };
+
+        this.screenObserver = new MutationObserver(scheduleUpdate);
         document.querySelectorAll('.screen').forEach((sc) => {
-          this.screenObserver.observe(sc, { attributes: true, attributeFilter: ['class'] });
+          this.screenObserver.observe(sc, { attributes: true, attributeFilter: ['class', 'data-jp-view'] });
+        });
+        const jpMount = document.getElementById('jovenes-programadores-mount');
+        if (jpMount) {
+          this.screenObserver.observe(jpMount, { attributes: true, attributeFilter: ['data-jp-view'] });
+        }
+      }
+
+      if (typeof window !== 'undefined') {
+        let resizeTimer = null;
+        window.addEventListener('resize', () => {
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(() => this.updateDecorationContext(), 90);
         });
       }
     }
@@ -1179,6 +1418,14 @@
     launchSantaFlight(forcedRoute = null) {
       if (!this.enabled || this.isFlying) return false;
       if (typeof document === 'undefined') return false;
+
+      // No distraer durante exámenes, resultados, formularios o certificados activos
+      const activeScreen = document.querySelector('.screen.active');
+      const screenId = activeScreen ? activeScreen.id : 'screen-home';
+      if (!forcedRoute && this.isFocusExamOrFormContext(screenId)) {
+        this.scheduleNextFlight(90000);
+        return false;
+      }
 
       const container = this.ensureOverlayContainer();
       if (!container) return false;
