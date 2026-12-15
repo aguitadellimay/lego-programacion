@@ -68,6 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const screenCodingAlgorithms = document.getElementById('screen-coding-algorithms');
     const screenCodingRepeticiones = document.getElementById('screen-coding-repeticiones');
     const screenArenaBity = document.getElementById('screen-arena-bity');
+    const screenJovenesProgramadores = document.getElementById('screen-jovenes-programadores');
 
     const btnHomePlay = document.getElementById('btn-home-play');
     const bannerPlay = document.getElementById('banner-play');
@@ -106,7 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
       screenHome, screenGrades, screenGame, screenEditor,
       screenCodingGrades, screenCodingSyllabus, screenCodingTopic,
       screenCodingAdventure, screenBityBlockly, screenCodingAlgorithms,
-      screenCodingRepeticiones, screenArenaBity
+      screenCodingRepeticiones, screenArenaBity, screenJovenesProgramadores
     ];
 
     const showScreen = (targetScreen) => {
@@ -145,6 +146,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (codingManager && codingManager.stopBgm) {
         codingManager.stopBgm();
       }
+      if (window.jovenesProgramadoresModule && targetScreen !== screenJovenesProgramadores && typeof window.jovenesProgramadoresModule.stopReviewAnimation === 'function') {
+        window.jovenesProgramadoresModule.stopReviewAnimation();
+      }
       allScreens.forEach(s => {
         if (s) s.classList.remove('active');
       });
@@ -156,6 +160,10 @@ document.addEventListener('DOMContentLoaded', () => {
           sessionStorage.setItem('lego_active_screen', 'screen-coding-algorithms');
           const curG = (codingManager && codingManager.currentGrade) || parseInt(localStorage.getItem('lego_current_grade')) || 1;
           sessionStorage.setItem('lego_active_grade', String(curG));
+        } catch (e) {}
+      } else if (targetScreen === screenJovenesProgramadores) {
+        try {
+          sessionStorage.setItem('lego_active_screen', 'screen-jovenes-programadores');
         } catch (e) {}
       } else {
         try {
@@ -218,6 +226,9 @@ document.addEventListener('DOMContentLoaded', () => {
         sessionRestored = true;
       } else if (activeSc === 'screen-arena-bity' && window.arenaBityModule) {
         window.arenaBityModule.openModule();
+        sessionRestored = true;
+      } else if (activeSc === 'screen-jovenes-programadores' && window.jovenesProgramadoresModule) {
+        window.jovenesProgramadoresModule.openModule();
         sessionRestored = true;
       }
     } catch (e) {}
