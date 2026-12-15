@@ -333,6 +333,7 @@
       this.state.orderedTiles = [];
       this.state.questionSubmitted = false;
       this.state.questionFeedback = null;
+      this.state.orderSimSvg = null;
       this.state.answersRecord = [];
       this.state.correctCount = 0;
       this.state.view = 'exam';
@@ -381,11 +382,41 @@
       this.render();
     }
 
+    moveOrderTile(fromIdx, toIdx) {
+      if (this.state.questionSubmitted) return;
+      const list = this.state.orderedTiles;
+      if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length || fromIdx === toIdx) return;
+      const [moved] = list.splice(fromIdx, 1);
+      list.splice(toIdx, 0, moved);
+      playSfx('click');
+      this.render();
+    }
+
+    removeOrderTileAt(idx) {
+      if (this.state.questionSubmitted) return;
+      if (idx < 0 || idx >= this.state.orderedTiles.length) return;
+      this.state.orderedTiles.splice(idx, 1);
+      playSfx('click');
+      this.render();
+    }
+
     clearOrderTiles() {
       if (this.state.questionSubmitted || this.state.orderedTiles.length === 0) return;
       this.state.orderedTiles = [];
       playSfx('click');
       this.render();
+    }
+
+    getInstructionMeta(cmd) {
+      const norm = String(cmd || '').trim().toUpperCase();
+      if (norm.includes('ARRIBA')) return { icon: '⬆️', kind: 'up' };
+      if (norm.includes('ABAJO')) return { icon: '⬇️', kind: 'down' };
+      if (norm.includes('DERECHA')) return { icon: '➡️', kind: 'right' };
+      if (norm.includes('IZQUIERDA')) return { icon: '⬅️', kind: 'left' };
+      if (norm.includes('ROJO')) return { icon: '🟥', kind: 'paint-red' };
+      if (norm.includes('NEGRO')) return { icon: '⬛', kind: 'paint-black' };
+      if (norm.includes('REGALO')) return { icon: '🎁', kind: 'gift' };
+      return { icon: '🔹', kind: 'other' };
     }
 
     submitCurrentAnswer() {
@@ -394,6 +425,7 @@
       if (!q) return;
 
       let isCorrect = false;
+      let orderDiagnostic = '';
 
       if (q.qType === 'order_steps') {
         if (this.state.orderedTiles.length === 0) return;
@@ -405,9 +437,22 @@
           userSeq,
           { obstacles: q.map.obstacles || [], gifts: q.map.gifts || [] }
         );
+        this.state.orderSimSvg = dataMod().renderGridSvg(
+          { ...q.map, instructions: userSeq, targetIcon: q.map.targetIcon || '🎁' },
+          this.getActiveGrade()
+        );
         const reachesGoal = sim.finalPos.x === q.map.target.x && sim.finalPos.y === q.map.target.y && !sim.hitWall && !sim.hitObstacle;
         const sameLength = userSeq.length === q.correctSeq.length;
         isCorrect = reachesGoal && sameLength;
+        if (!isCorrect) {
+          if (sim.hitObstacle) {
+            orderDiagnostic = 'Bity chocó contra una piedra antes de llegar al regalo. ';
+          } else if (sim.hitWall) {
+            orderDiagnostic = 'Bity intentó salirse del borde del tablero. ';
+          } else {
+            orderDiagnostic = 'Esa secuencia llevó a Bity por otro camino y no alcanzó el regalo. ';
+          }
+        }
       } else {
         if (this.state.selectedIndices.length === 0) return;
         const correctIndices = q.options
@@ -442,10 +487,10 @@
 
       this.state.questionFeedback = {
         isCorrect,
-        headline: isCorrect ? this.txt('¡EXCELENTE! ¡MUY BIEN!') : this.txt('¡CASI! REVISÁ LA IDEA:'),
+        headline: isCorrect ? this.txt('¡EXCELENTE! ¡MUY BIEN!') : this.txt('¡CASI! REVISÁ TU ALGORITMO:'),
         text: isCorrect
           ? this.txt(`Respuesta correcta. ${q.explanation || ''}`)
-          : this.txt(`${q.explanation || 'Intentá analizar nuevamente las instrucciones paso a paso.'}`)
+          : this.txt(`${orderDiagnostic}${q.explanation || 'Intentá analizar nuevamente las instrucciones paso a paso.'}`)
       };
 
       this.render();
@@ -543,6 +588,7 @@
         this.state.orderedTiles = [];
         this.state.questionSubmitted = false;
         this.state.questionFeedback = null;
+        this.state.orderSimSvg = null;
         this.render();
       } else {
         this.finishExamAttempt();
@@ -982,28 +1028,61 @@
         const usedIds = new Set(this.state.orderedTiles.map(t => t.tileId));
         interactiveArea = `
           <div class="jp-order-workspace">
-            <div class="jp-order-col">
-              <p class="jp-mini-hint">1️⃣ ${this.txt('Tocá los bloques disponibles en el orden correcto:')}</p>
+            <div class="jp-order-col jp-order-col-pool">
+              <div class="jp-order-panel-title">📥 ${this.txt('INSTRUCCIONES DISPONIBLES')}</div>
+              <p class="jp-mini-hint">${this.txt('Seleccioná las instrucciones necesarias en orden para guiar a Bity:')}</p>
               <div class="jp-order-pool">
-                ${q.tilesPool.map(t => `
-                  <button type="button" class="jp-tile-btn" data-tile-id="${escapeHtml(t.tileId)}" ${usedIds.has(t.tileId) || this.state.questionSubmitted ? 'disabled' : ''}>
-                    ➕ ${escapeHtml(t.cmd)}
-                  </button>
-                `).join('')}
+                ${q.tilesPool.map(t => {
+                  const meta = this.getInstructionMeta(t.cmd);
+                  const isUsed = usedIds.has(t.tileId);
+                  return `
+                    <button type="button"
+                      class="jp-tile-btn jp-dir-${meta.kind} ${isUsed ? 'in-seq' : ''}"
+                      data-tile-id="${escapeHtml(t.tileId)}"
+                      ${isUsed || this.state.questionSubmitted ? 'disabled' : ''}>
+                      <span class="jp-tile-icon" aria-hidden="true">${meta.icon}</span>
+                      <span class="jp-tile-text">${escapeHtml(t.cmd)}</span>
+                      <span class="jp-tile-action-badge" aria-hidden="true">${isUsed ? '✓' : '+'}</span>
+                    </button>
+                  `;
+                }).join('')}
               </div>
             </div>
-            <div class="jp-order-col">
+
+            <div class="jp-order-col jp-order-col-seq">
               <div class="jp-order-seq-head">
-                <span>2️⃣ ${this.txt('Tu secuencia ordenada:')}</span>
-                <div>
+                <div class="jp-order-panel-title">
+                  🧩 ${this.txt('MI ALGORITMO')}
+                  <span class="jp-order-count-pill">${this.state.orderedTiles.length}</span>
+                </div>
+                <div class="jp-order-tools">
                   <button type="button" class="jp-mini-tool" id="btn-jp-order-undo" ${this.state.questionSubmitted || this.state.orderedTiles.length === 0 ? 'disabled' : ''}>↩️ ${this.txt('Deshacer')}</button>
                   <button type="button" class="jp-mini-tool" id="btn-jp-order-clear" ${this.state.questionSubmitted || this.state.orderedTiles.length === 0 ? 'disabled' : ''}>🗑️ ${this.txt('Limpiar')}</button>
                 </div>
               </div>
-              <ol class="jp-ordered-list">
+
+              <ol class="jp-ordered-list" id="jp-ordered-list">
                 ${this.state.orderedTiles.length === 0
-                  ? `<li class="jp-order-empty">${this.txt('Todavía no elegiste instrucciones.')}</li>`
-                  : this.state.orderedTiles.map((t, i) => `<li><strong>${i + 1}.</strong> ${escapeHtml(t.cmd)}</li>`).join('')}
+                  ? `<li class="jp-order-empty">${this.txt('Todavía no seleccionaste instrucciones')}</li>`
+                  : this.state.orderedTiles.map((t, i) => {
+                      const meta = this.getInstructionMeta(t.cmd);
+                      const isLast = i === this.state.orderedTiles.length - 1;
+                      return `
+                        <li class="jp-ordered-item jp-dir-${meta.kind}"
+                            data-seq-idx="${i}"
+                            draggable="${this.state.questionSubmitted ? 'false' : 'true'}">
+                          <span class="jp-drag-handle" aria-hidden="true" title="${this.txt('Arrastrar para reordenar')}">⋮⋮</span>
+                          <span class="jp-seq-num">${i + 1}</span>
+                          <span class="jp-tile-icon" aria-hidden="true">${meta.icon}</span>
+                          <span class="jp-seq-cmd">${escapeHtml(t.cmd)}</span>
+                          <div class="jp-seq-controls">
+                            <button type="button" class="jp-seq-btn jp-seq-up" data-move-up="${i}" title="${this.txt('Subir paso')}" ${this.state.questionSubmitted || i === 0 ? 'disabled' : ''}>▲</button>
+                            <button type="button" class="jp-seq-btn jp-seq-down" data-move-down="${i}" title="${this.txt('Bajar paso')}" ${this.state.questionSubmitted || isLast ? 'disabled' : ''}>▼</button>
+                            <button type="button" class="jp-seq-btn jp-seq-remove" data-remove-idx="${i}" title="${this.txt('Eliminar paso')}" ${this.state.questionSubmitted ? 'disabled' : ''}>✕</button>
+                          </div>
+                        </li>
+                      `;
+                    }).join('')}
               </ol>
             </div>
           </div>
@@ -1091,7 +1170,9 @@
 
             <div class="jp-q-stimulus">
               ${(q.directionGuide || /horizontal|vertical/i.test(q.question || '')) ? this.renderDirectionGuideHtml() : ''}
-              ${q.mapSvg ? `<div class="jp-q-map-wrap">${q.mapSvg}</div>` : ''}
+              ${(q.qType === 'order_steps' && this.state.questionSubmitted && this.state.orderSimSvg)
+                ? `<div class="jp-q-map-wrap">${this.state.orderSimSvg}</div>`
+                : (q.mapSvg ? `<div class="jp-q-map-wrap">${q.mapSvg}</div>` : '')}
               ${q.codeSnippet ? `<pre class="jp-code-block jp-q-code">${escapeHtml(q.codeSnippet)}</pre>` : ''}
             </div>
 
@@ -1482,6 +1563,65 @@
       if (btnUndo) btnUndo.onclick = () => this.undoOrderTile();
       const btnClear = document.getElementById('btn-jp-order-clear');
       if (btnClear) btnClear.onclick = () => this.clearOrderTiles();
+
+      document.querySelectorAll('.jp-seq-up').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const idx = parseInt(btn.getAttribute('data-move-up'), 10);
+          if (!Number.isNaN(idx)) this.moveOrderTile(idx, idx - 1);
+        };
+      });
+
+      document.querySelectorAll('.jp-seq-down').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const idx = parseInt(btn.getAttribute('data-move-down'), 10);
+          if (!Number.isNaN(idx)) this.moveOrderTile(idx, idx + 1);
+        };
+      });
+
+      document.querySelectorAll('.jp-seq-remove').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const idx = parseInt(btn.getAttribute('data-remove-idx'), 10);
+          if (!Number.isNaN(idx)) this.removeOrderTileAt(idx);
+        };
+      });
+
+      // Arrastrar y soltar en "MI ALGORITMO"
+      let draggedIdx = null;
+      document.querySelectorAll('.jp-ordered-item[draggable="true"]').forEach(item => {
+        item.addEventListener('dragstart', (e) => {
+          draggedIdx = parseInt(item.getAttribute('data-seq-idx'), 10);
+          item.classList.add('is-dragging');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(draggedIdx));
+          }
+        });
+        item.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+          item.classList.add('is-drag-over');
+        });
+        item.addEventListener('dragleave', () => {
+          item.classList.remove('is-drag-over');
+        });
+        item.addEventListener('drop', (e) => {
+          e.preventDefault();
+          item.classList.remove('is-drag-over');
+          const targetIdx = parseInt(item.getAttribute('data-seq-idx'), 10);
+          const rawFrom = draggedIdx !== null ? draggedIdx : parseInt(e.dataTransfer ? e.dataTransfer.getData('text/plain') : '', 10);
+          draggedIdx = null;
+          if (!Number.isNaN(rawFrom) && !Number.isNaN(targetIdx) && rawFrom !== targetIdx) {
+            this.moveOrderTile(rawFrom, targetIdx);
+          }
+        });
+        item.addEventListener('dragend', () => {
+          draggedIdx = null;
+          document.querySelectorAll('.jp-ordered-item').forEach(el => el.classList.remove('is-dragging', 'is-drag-over'));
+        });
+      });
 
       const btnConfirm = document.getElementById('btn-jp-confirm-answer');
       if (btnConfirm) btnConfirm.onclick = () => this.submitCurrentAnswer();
