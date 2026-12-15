@@ -228,17 +228,41 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 22px;
+  justify-content: flex-start;
+  gap: 18px;
   background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 60%, #0284c7 100%);
   color: #ffffff;
-  padding: 26px;
+  padding: 20px 24px;
   border-radius: 20px;
   border: 2px solid #fde047;
 }
 
-.jp-welcome-hero > div:first-child {
-  flex: 1 1 360px;
+.jp-welcome-hero .jp-bity-bubble {
+  flex: 0 0 auto;
+  width: 78px;
+  height: 78px;
+  padding: 8px;
+  box-sizing: border-box;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 2px solid rgba(253, 224, 71, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.24);
+}
+
+.jp-welcome-hero .jp-bity-bubble svg {
+  width: 60px !important;
+  height: 60px !important;
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+.jp-welcome-hero > div:last-child {
+  flex: 1 1 300px;
+  min-width: 0;
 }
 
 .jp-hero-tag {
@@ -1493,6 +1517,20 @@
   .jp-cert-meta-row {
     grid-template-columns: 1fr;
   }
+  .jp-welcome-hero {
+    justify-content: center;
+    text-align: center;
+    padding: 16px;
+    gap: 12px;
+  }
+  .jp-welcome-hero .jp-bity-bubble {
+    width: 64px;
+    height: 64px;
+  }
+  .jp-welcome-hero .jp-bity-bubble svg {
+    width: 48px !important;
+    height: 48px !important;
+  }
   .jp-welcome-card,
   .jp-topic-card,
   .jp-question-card,
@@ -1555,5 +1593,221 @@
     margin: 0 !important;
     box-shadow: none !important;
     page-break-inside: avoid;
+  }
+}
+
+/* --- 13. Banner Destacado en la Página Principal (Home) --- */
+.hero-jovenes-banner {
+  position: relative;
+  z-index: 12;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto 24px auto;
+  padding: 24px 30px;
+  box-sizing: border-box;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #172554 0%, #1d4ed8 48%, #0284c7 100%);
+  border: 3px solid #fbbf24;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.5), 0 0 24px rgba(251, 191, 36, 0.28);
+  color: #ffffff;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.hero-jovenes-banner:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.6), 0 0 30px rgba(251, 191, 36, 0.42);
+}
+
+.jp-home-banner-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  position: relative;
+  z-index: 2;
+}
+
+.jp-home-banner-copy {
+  flex: 1 1 480px;
+  min-width: 0;
+}
+
+.jp-home-banner-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(251, 191, 36, 0.2);
+  border: 1.5px solid #fde047;
+  color: #fef08a;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  margin-bottom: 10px;
+}
+
+.jp-home-banner-title {
+  margin: 0 0 8px 0;
+  font-size: clamp(1.55rem, 3vw, 2.25rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.15;
+  text-shadow: 0 2px 8px rgba(15, 23, 42, 0.5);
+}
+
+.jp-home-banner-subtitle {
+  margin: 0 0 16px 0;
+  font-size: clamp(0.95rem, 1.4vw, 1.08rem);
+  font-weight: 800;
+  color: #e0f2fe;
+  line-height: 1.45;
+  max-width: 680px;
+}
+
+.jp-home-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn-jp-home-banner-cta {
+  cursor: pointer;
+  border: 2.5px solid #fef3c7;
+  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 900;
+  padding: 13px 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.45);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.btn-jp-home-banner-cta:hover {
+  transform: translateY(-2px) scale(1.03);
+  background: linear-gradient(180deg, #fde047 0%, #fbbf24 100%);
+  box-shadow: 0 10px 24px rgba(251, 191, 36, 0.58);
+}
+
+.jp-home-banner-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jp-home-banner-pill {
+  background: rgba(15, 23, 42, 0.36);
+  border: 1px solid rgba(186, 230, 253, 0.4);
+  color: #f0f9ff;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.jp-home-banner-visual {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: rgba(15, 23, 42, 0.34);
+  border: 2px solid rgba(253, 224, 71, 0.55);
+  border-radius: 20px;
+  padding: 14px 18px;
+}
+
+.jp-home-banner-bity {
+  width: 82px;
+  height: 82px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  border: 1.5px solid rgba(255, 255, 255, 0.32);
+}
+
+.jp-home-banner-bity svg {
+  width: 70px;
+  height: 70px;
+  display: block;
+}
+
+.jp-home-banner-scene {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 176px;
+}
+
+.jp-banner-code-chip {
+  background: #0f172a;
+  border: 1.5px solid #38bdf8;
+  color: #fde047;
+  padding: 5px 10px;
+  border-radius: 10px;
+  font-family: 'Consolas', monospace;
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.jp-banner-code-chip.accent {
+  border-color: #34d399;
+  color: #a7f3d0;
+}
+
+.jp-banner-diploma-mini {
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  color: #78350f;
+  border: 1.5px solid #d97706;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-weight: 900;
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .hero-jovenes-banner {
+    padding: 20px 18px;
+  }
+  .jp-home-banner-grid {
+    flex-direction: column;
+    text-align: center;
+    gap: 16px;
+  }
+  .jp-home-banner-subtitle {
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .jp-home-banner-actions {
+    justify-content: center;
+  }
+  .jp-home-banner-visual {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 520px) {
+  .btn-jp-home-banner-cta {
+    width: 100%;
+    justify-content: center;
+  }
+  .jp-home-banner-visual {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
   }
 }

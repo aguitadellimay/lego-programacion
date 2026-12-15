@@ -848,7 +848,7 @@
       }
 
       const selectorsByScreen = {
-        'screen-home': ['.magic-portals-grid', '.hero-christmas-banner', '.magic-hero-header'],
+        'screen-home': ['.magic-portals-grid', '.hero-jovenes-banner', '.hero-christmas-banner', '.magic-hero-header'],
         'screen-jovenes-programadores': ['.jp-root', '#jovenes-programadores-mount'],
         'screen-coding-grades': ['.coding-grades-grid', '.coding-header-box'],
         'screen-coding-syllabus': ['.coding-syllabus-grid', '.coding-header-box'],

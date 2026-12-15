@@ -179,9 +179,63 @@
         <h1 class="magic-hero-title">INFORMÁTICA MÁGICA</h1>
         <h2 class="magic-hero-subtitle">¡APRENDER, PROGRAMAR Y CREAR EN NAVIDAD!</h2>
         <p class="magic-hero-invitation">
-          ¡Te damos la bienvenida a la mágica aldea digital de Navidad! Elegí uno de los cuatro portales festivos para explorar laboratorios de código, resolver desafíos matemáticos, volar por el espacio con Bity o armar recuerdos familiares.
+          ¡Te damos la bienvenida a la mágica aldea digital de Navidad! Elegí uno de los portales festivos para explorar laboratorios de código, resolver desafíos o ganar tu certificado de programación.
         </p>
       </header>
+
+      <!-- BANNER DESTACADO: DESAFÍO DE JÓVENES PROGRAMADORES -->
+      <section id="hero-jovenes-banner" class="hero-jovenes-banner" aria-label="Desafío de Jóvenes Programadores" onclick="if(window.jovenesProgramadoresModule){window.jovenesProgramadoresModule.openModule('welcome');}">
+        <div class="jp-home-banner-grid">
+          <div class="jp-home-banner-copy">
+            <span class="jp-home-banner-eyebrow">🎓 DESAFÍO DE JÓVENES PROGRAMADORES · 1.º A 5.º GRADO</span>
+            <h3 class="jp-home-banner-title">¡DEMOSTRÁ LO QUE SABÉS!</h3>
+            <p class="jp-home-banner-subtitle">
+              REPASÁ, RESOLVÉ EL DESAFÍO Y CONSEGUÍ TU CERTIFICADO DE PROGRAMADOR NIVEL INICIAL
+            </p>
+            <div class="jp-home-banner-actions">
+              <button type="button" id="btn-banner-start-jovenes" class="btn-jp-home-banner-cta" onclick="event.stopPropagation();if(window.jovenesProgramadoresModule){window.jovenesProgramadoresModule.openModule('welcome');}">
+                <span>🚀</span>
+                <span>COMENZAR DESAFÍO</span>
+                <span>🏅</span>
+              </button>
+              <div class="jp-home-banner-pills" aria-hidden="true">
+                <span class="jp-home-banner-pill">🤖 Con Bity</span>
+                <span class="jp-home-banner-pill">⭐ Bloques e Instrucciones</span>
+                <span class="jp-home-banner-pill">📜 Certificado Oficial</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="jp-home-banner-visual" aria-hidden="true">
+            <div class="jp-home-banner-bity">
+              <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                <line x1="50" y1="6" x2="50" y2="20" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="50" cy="6" r="5" fill="#fde047"/>
+                <rect x="20" y="20" width="60" height="52" rx="16" fill="#0284c7" stroke="#bae6fd" stroke-width="3"/>
+                <rect x="28" y="30" width="44" height="24" rx="8" fill="#0f172a"/>
+                <circle cx="40" cy="42" r="5" fill="#38bdf8"/>
+                <circle cx="60" cy="42" r="5" fill="#38bdf8"/>
+                <path d="M 41 61 Q 50 69 59 61" fill="none" stroke="#fde047" stroke-width="3.5" stroke-linecap="round"/>
+                <rect x="33" y="74" width="34" height="16" rx="6" fill="#1e40af" stroke="#fbbf24" stroke-width="2"/>
+                <text x="50" y="85" text-anchor="middle" fill="#fde047" font-size="9" font-weight="900">{ }</text>
+              </svg>
+            </div>
+            <div class="jp-home-banner-scene">
+              <div class="jp-banner-code-chip">
+                <span>🔁 REPETIR 3</span>
+                <span>▶ ⭐</span>
+              </div>
+              <div class="jp-banner-code-chip accent">
+                <span>➡️ MOVER DERECHA</span>
+                <span>🤖✨</span>
+              </div>
+              <div class="jp-banner-diploma-mini">
+                📜 DIPLOMA · NIVEL INICIAL
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <!-- BANNER DESTACADO DE NAVIDAD: BITTYBLOCKLY MISIÓN ESPACIAL -->
       <section id="hero-halloween-banner" class="hero-halloween-banner hero-christmas-banner" aria-label="Misión Especial de Navidad">
