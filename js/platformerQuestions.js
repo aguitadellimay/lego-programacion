@@ -5605,10 +5605,867 @@ const PLAYA_REPETICIONES_TEMPLATES = [
   }
 })();
 
+// =========================================================================
+// RENDERIZADOR DE DIAGRAMAS VISUALES (SVG) PARA SELECCIÓN DE IMÁGENES
+// =========================================================================
+function renderCodeExecutionSvg(spec, isGradeOne = false) {
+  const cols = spec.cols || 5;
+  const rows = spec.rows || 4;
+  const cellW = 34;
+  const cellH = 24;
+  const padX = 15;
+  const padY = 12;
+  const width = padX * 2 + cols * cellW;
+  const height = padY * 2 + rows * cellH + 14;
+
+  const sx = spec.sx !== undefined ? spec.sx : 0;
+  const sy = spec.sy !== undefined ? spec.sy : 1;
+  const paints = new Map();
+  const icons = new Map();
+  const arrows = [];
+
+  let cx = sx;
+  let cy = sy;
+  const cellKey = (x, y) => `${x},${y}`;
+
+  const clampCell = (x, y) => ({
+    x: Math.max(0, Math.min(cols - 1, x)),
+    y: Math.max(0, Math.min(rows - 1, y))
+  });
+
+  if (Array.isArray(spec.actions)) {
+    for (const act of spec.actions) {
+      if (act.type === 'move') {
+        const nx = cx + (act.dx || 0);
+        const ny = cy + (act.dy || 0);
+        const clamped = clampCell(nx, ny);
+        arrows.push({ x1: cx, y1: cy, x2: clamped.x, y2: clamped.y, idx: arrows.length + 1 });
+        cx = clamped.x;
+        cy = clamped.y;
+      } else if (act.type === 'paint') {
+        paints.set(cellKey(cx, cy), act.color || 'red');
+      } else if (act.type === 'icon') {
+        const cur = icons.get(cellKey(cx, cy)) || [];
+        cur.push(act.kind || 'dance');
+        icons.set(cellKey(cx, cy), cur);
+      }
+    }
+  }
+
+  let svg = `<svg viewBox="0 0 ${width} ${height}" class="plat-exec-svg" xmlns="http://www.w3.org/2000/svg">`;
+  svg += `<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#0f172a"/>`;
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const rx = padX + c * cellW;
+      const ry = padY + r * cellH;
+      const paint = paints.get(cellKey(c, r));
+      let fill = '#1e293b';
+      let stroke = '#334155';
+      if (paint === 'red') {
+        fill = '#dc2626';
+        stroke = '#fca5a5';
+      } else if (paint === 'black') {
+        fill = '#09090b';
+        stroke = '#a1a1aa';
+      } else if (paint === 'lit') {
+        fill = '#facc15';
+        stroke = '#fef08a';
+      }
+      svg += `<rect x="${rx + 1}" y="${ry + 1}" width="${cellW - 2}" height="${cellH - 2}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>`;
+
+      const cellIcons = icons.get(cellKey(c, r));
+      if (cellIcons && cellIcons.length > 0) {
+        const sym = cellIcons[0] === 'dance' ? '♫' : (cellIcons[0] === 'bulb' ? '💡' : (cellIcons[0] === 'gift' ? '🎁' : '★'));
+        svg += `<text x="${rx + cellW / 2}" y="${ry + cellH / 2 + 4}" text-anchor="middle" font-size="12" fill="#fde047">${sym}</text>`;
+      }
+    }
+  }
+
+  // Marcador INICIO
+  const startPx = padX + sx * cellW + cellW / 2;
+  const startPy = padY + sy * cellH + cellH / 2;
+  svg += `<circle cx="${startPx}" cy="${startPy}" r="5" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5"/>`;
+
+  // Flechas del recorrido ejecutado en orden
+  for (const ar of arrows) {
+    const x1 = padX + ar.x1 * cellW + cellW / 2;
+    const y1 = padY + ar.y1 * cellH + cellH / 2;
+    const x2 = padX + ar.x2 * cellW + cellW / 2;
+    const y2 = padY + ar.y2 * cellH + cellH / 2;
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const tipX = x2 - Math.cos(angle) * 5;
+    const tipY = y2 - Math.sin(angle) * 5;
+    svg += `<line x1="${x1}" y1="${y1}" x2="${tipX}" y2="${tipY}" stroke="#4ade80" stroke-width="3" stroke-linecap="round"/>`;
+    const headLen = 6;
+    const hx1 = tipX - headLen * Math.cos(angle - Math.PI / 6);
+    const hy1 = tipY - headLen * Math.sin(angle - Math.PI / 6);
+    const hx2 = tipX - headLen * Math.cos(angle + Math.PI / 6);
+    const hy2 = tipY - headLen * Math.sin(angle + Math.PI / 6);
+    svg += `<polygon points="${tipX},${tipY} ${hx1},${hy1} ${hx2},${hy2}" fill="#4ade80"/>`;
+  }
+
+  // Bity al finalizar
+  const endPx = padX + cx * cellW + cellW / 2;
+  const endPy = padY + cy * cellH + cellH / 2;
+  svg += `<rect x="${endPx - 8}" y="${endPy - 8}" width="16" height="14" rx="4" fill="#0ea5e9" stroke="#facc15" stroke-width="1.8"/>`;
+  svg += `<rect x="${endPx - 4}" y="${endPy - 4}" width="3" height="3" fill="#ffffff"/>`;
+  svg += `<rect x="${endPx + 1}" y="${endPy - 4}" width="3" height="3" fill="#ffffff"/>`;
+
+  // Leyenda clara al pie
+  const startLabel = isGradeOne ? '● INICIO' : '● Inicio';
+  const endLabel = isGradeOne ? '🤖 FINAL' : '🤖 Final';
+  svg += `<text x="${padX}" y="${height - 4}" font-size="9" font-weight="700" fill="#94a3b8">${startLabel}   ${endLabel}   (${arrows.length} ${arrows.length === 1 ? 'PASO' : 'PASOS'})</text>`;
+  svg += `</svg>`;
+  return svg;
+}
+
+function buildLinearMoves(count, dx, dy) {
+  const out = [];
+  for (let i = 0; i < count; i++) out.push({ type: 'move', dx, dy });
+  return out;
+}
+
+function buildPairMoves(count, dx1, dy1, dx2, dy2) {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    out.push({ type: 'move', dx: dx1, dy: dy1 });
+    out.push({ type: 'move', dx: dx2, dy: dy2 });
+  }
+  return out;
+}
+
+function buildActionMoveLoop(count, preAction, dx, dy) {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    if (preAction) out.push({ ...preAction });
+    out.push({ type: 'move', dx, dy });
+  }
+  return out;
+}
+
+// =========================================================================
+// BANCO AMPLIO POR GRADO: EL PUEBLO DE LOS ANIMALES y LA DISCOTECA DE BITY
+// Incluye preguntas A-E + Selección de Imágenes + Adaptación 1.º a 5.º grado
+// =========================================================================
+const PUEBLO_QUESTIONS_BY_GRADE = {
+  1: [
+    {
+      key: 'p_g1_interp',
+      difficulty: 'facil',
+      codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA',
+      question: '¿Qué hará Bity cuando ejecute este código en el pueblo?',
+      options: [
+        { text: 'Bity avanza 3 pasos hacia la derecha.', isCorrect: true },
+        { text: 'Bity avanza 3 pasos hacia arriba.', isCorrect: false },
+        { text: 'Bity avanza 1 solo paso a la izquierda.', isCorrect: false }
+      ],
+      explanation: 'REPETIR 3 VECES ejecuta MOVER HACIA LA DERECHA tres veces.'
+    },
+    {
+      key: 'p_g1_mod',
+      difficulty: 'facil',
+      codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA\n\nCAMBIAR A:\nREPETIR 5 VECES:\n  - MOVER HACIA LA DERECHA',
+      question: 'Si cambiamos REPETIR 3 VECES por REPETIR 5 VECES, ¿qué cambia?',
+      options: [
+        { text: 'Bity camina 5 pasos a la derecha en lugar de 3.', isCorrect: true },
+        { text: 'Bity camina menos pasos hacia la izquierda.', isCorrect: false },
+        { text: 'Bity se queda quieto frente al corral.', isCorrect: false }
+      ],
+      explanation: 'El número de REPETIR indica cuántos pasos dará Bity.'
+    },
+    {
+      key: 'p_g1_img1',
+      difficulty: 'facil',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA\n  - MOVER HACIA ABAJO',
+      question: 'Seleccioná la imagen que muestra la ejecución exacta de este código:',
+      visualOptions: [
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildPairMoves(3, 1, 0, 0, 1) }, caption: '3 veces derecha y abajo en escalera', isCorrect: true },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildLinearMoves(3, 1, 0) }, caption: 'Solo 3 movimientos a la derecha', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 3, sy: 3, actions: buildPairMoves(3, -1, 0, 0, -1) }, caption: 'Izquierda y arriba', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildLinearMoves(1, 0, 1) }, caption: 'Un único movimiento hacia abajo', isCorrect: false }
+      ],
+      explanation: 'En cada vuelta Bity da 1 paso a la derecha y 1 paso hacia abajo, formando 3 escalones.'
+    },
+    {
+      key: 'p_g1_img2',
+      difficulty: 'medio',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 2 VECES:\n  - PINTAR ROJO\n  - MOVER HACIA LA DERECHA',
+      question: 'Elegí la imagen correcta del camino pintado:',
+      visualOptions: [
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 1, actions: buildActionMoveLoop(2, { type: 'paint', color: 'red' }, 1, 0) }, caption: 'Pinta 2 casillas rojas hacia la derecha', isCorrect: true },
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 1, actions: buildActionMoveLoop(2, { type: 'paint', color: 'black' }, 1, 0) }, caption: 'Pinta de negro en lugar de rojo', isCorrect: false },
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 1, actions: buildActionMoveLoop(4, { type: 'paint', color: 'red' }, 1, 0) }, caption: 'Pinta 4 casillas rojas', isCorrect: false },
+        { spec: { cols: 5, rows: 3, sx: 2, sy: 1, actions: buildActionMoveLoop(2, { type: 'paint', color: 'red' }, -1, 0) }, caption: 'Avanza hacia la izquierda', isCorrect: false }
+      ],
+      explanation: 'Pinta rojo y avanza a la derecha exactamente 2 veces.'
+    },
+    {
+      key: 'p_g1_err',
+      difficulty: 'medio',
+      codeSnippet: 'META: AVANZAR 4 PASOS A LA DERECHA\n\nREPETIR 2 VECES:\n  - MOVER HACIA LA DERECHA',
+      question: '¿Por qué Bity no llega al establo con este código?',
+      options: [
+        { text: 'Porque falta cambiar el 2 por un 4 en REPETIR.', isCorrect: true },
+        { text: 'Porque debe cambiar derecha por izquierda.', isCorrect: false },
+        { text: 'Porque sobra un paso hacia abajo.', isCorrect: false }
+      ],
+      explanation: 'Con REPETIR 2 VECES solo avanza 2 pasos y necesita 4.'
+    }
+  ],
+  2: [
+    {
+      key: 'p_g2_count',
+      difficulty: 'facil',
+      codeSnippet: 'REPETIR 4 VECES:\n  - MOVER HACIA ABAJO\n  - MOVER HACIA LA DERECHA',
+      question: '¿Cuántas veces se ejecuta cada instrucción y cuántos movimientos hace Bity en total?',
+      options: [
+        { text: 'Cada instrucción 4 veces; 8 movimientos en total.', isCorrect: true },
+        { text: 'Cada instrucción 2 veces; 4 movimientos en total.', isCorrect: false },
+        { text: 'Cada instrucción 4 veces; 4 movimientos en total.', isCorrect: false }
+      ],
+      explanation: '2 instrucciones repetidas 4 veces suman 4 + 4 = 8 movimientos.'
+    },
+    {
+      key: 'p_g2_img1',
+      difficulty: 'facil',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA\n  - MOVER HACIA ABAJO',
+      question: 'Seleccioná el dibujo que representa correctamente este código:',
+      visualOptions: [
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildPairMoves(3, 1, 0, 0, 1) }, caption: 'Tres pasos derecha y tres abajo en orden', isCorrect: true },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildLinearMoves(4, 1, 0) }, caption: 'Solo avanza hacia la derecha', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 4, sy: 3, actions: buildPairMoves(3, -1, 0, 0, -1) }, caption: 'Avanza hacia la izquierda y arriba', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildLinearMoves(1, 0, 1) }, caption: 'Un único paso hacia abajo', isCorrect: false }
+      ],
+      explanation: 'Sigue el orden derecha-abajo 3 veces consecutivas.'
+    },
+    {
+      key: 'p_g2_err',
+      difficulty: 'medio',
+      codeSnippet: 'META: LLEGAR AL MOLINO (5 CASILLAS A LA DERECHA)\n\nREPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA',
+      question: '¿Qué hay que corregir para que Bity alcance el molino?',
+      options: [
+        { text: 'Cambiar REPETIR 3 VECES por REPETIR 5 VECES.', isCorrect: true },
+        { text: 'Agregar MOVER HACIA ARRIBA dentro del bloque.', isCorrect: false },
+        { text: 'Cambiar 3 por 1.', isCorrect: false }
+      ],
+      explanation: 'Con 3 pasos se queda corto; cambiando a 5 alcanza la distancia justa.'
+    },
+    {
+      key: 'p_g2_img2',
+      difficulty: 'avanzado',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA ARRIBA\n  - AGARRAR REGALO',
+      question: '¿Qué imagen muestra el recorrido correcto juntando los regalos?',
+      visualOptions: [
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 3, actions: buildPairMoves(3, 0, -1, 0, 0).map((a, i) => i % 2 ? { type: 'icon', kind: 'gift' } : a) }, caption: 'Sube 3 veces recogiendo 3 regalos', isCorrect: true },
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 0, actions: buildPairMoves(3, 0, 1, 0, 0).map((a, i) => i % 2 ? { type: 'icon', kind: 'gift' } : a) }, caption: 'Baja 3 veces en lugar de subir', isCorrect: false },
+        { spec: { cols: 4, rows: 4, sx: 0, sy: 2, actions: buildActionMoveLoop(3, { type: 'icon', kind: 'gift' }, 1, 0) }, caption: 'Avanza a la derecha en vez de subir', isCorrect: false },
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 3, actions: [{ type: 'move', dx: 0, dy: -1 }, { type: 'icon', kind: 'gift' }] }, caption: 'Sube 1 sola vez', isCorrect: false }
+      ],
+      explanation: 'En cada una de las 3 repeticiones sube una casilla y recoge un regalo.'
+    },
+    {
+      key: 'p_g2_comb',
+      difficulty: 'medio',
+      codeSnippet: 'REPETIR 3 VECES:\n  - PINTAR NEGRO\n  - MOVER HACIA LA DERECHA',
+      question: '¿Cuántas casillas negras pintará Bity en el camino de la granja?',
+      options: [
+        { text: '3 casillas negras.', isCorrect: true },
+        { text: '6 casillas negras.', isCorrect: false },
+        { text: '1 casilla negra.', isCorrect: false }
+      ],
+      explanation: 'Pinta una casilla en cada una de las 3 vueltas del ciclo.'
+    }
+  ],
+  3: [
+    {
+      key: 'p_g3_count',
+      difficulty: 'facil',
+      codeSnippet: 'REPETIR 4 VECES:\n  - MOVER HACIA ABAJO\n  - MOVER HACIA LA DERECHA',
+      question: '¿Cuántas veces se ejecuta cada instrucción y cuántos movimientos realiza en total?',
+      options: [
+        { text: '4 veces cada una; 8 movimientos en total.', isCorrect: true },
+        { text: '4 veces cada una; 4 movimientos en total.', isCorrect: false },
+        { text: '8 veces cada una; 16 movimientos en total.', isCorrect: false }
+      ],
+      explanation: 'Cada una de las 2 instrucciones corre 4 veces: 4 + 4 = 8 movimientos.'
+    },
+    {
+      key: 'p_g3_img1',
+      difficulty: 'facil',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA\n  - MOVER HACIA ABAJO',
+      question: 'Elegí la imagen que representa exactamente este algoritmo:',
+      visualOptions: [
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildPairMoves(3, 1, 0, 0, 1) }, caption: '3 derecha y 3 abajo en escalera', isCorrect: true },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildLinearMoves(3, 1, 0) }, caption: 'Solo hacia la derecha', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 3, sy: 3, actions: buildPairMoves(3, -1, 0, 0, -1) }, caption: 'Izquierda y arriba', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildLinearMoves(1, 0, 1) }, caption: 'Solo 1 paso hacia abajo', isCorrect: false }
+      ],
+      explanation: 'Alterna derecha y abajo 3 veces, avanzando en diagonal hacia abajo a la derecha.'
+    },
+    {
+      key: 'p_g3_err',
+      difficulty: 'medio',
+      codeSnippet: 'OBJETIVO: RODEAR EL CERCO (3 DERECHA, LUEGO 2 ABAJO)\n\nREPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA\nREPETIR 1 VEZ:\n  - MOVER HACIA ABAJO',
+      question: '¿Qué error impide a Bity rodear el cerco por completo?',
+      options: [
+        { text: 'El segundo bloque debe repetirse 2 veces, no 1.', isCorrect: true },
+        { text: 'El primer bloque debe repetirse 1 vez.', isCorrect: false },
+        { text: 'Debe moverse hacia arriba en vez de abajo.', isCorrect: false }
+      ],
+      explanation: 'El tramo hacia abajo mide 2 casillas, por eso necesita REPETIR 2 VECES.'
+    },
+    {
+      key: 'p_g3_img2',
+      difficulty: 'medio',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA\n  - PINTAR ROJO\nMOVER HACIA ABAJO',
+      question: 'Seleccioná la imagen que muestra las casillas pintadas y la posición final:',
+      visualOptions: [
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 0, actions: [...buildPairMoves(3, 1, 0, 0, 0).map((a, i) => i % 2 ? { type: 'paint', color: 'red' } : a), { type: 'move', dx: 0, dy: 1 }] }, caption: 'Avanza 3 derecha pintando rojo y al final baja 1', isCorrect: true },
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 0, actions: buildActionMoveLoop(3, { type: 'paint', color: 'red' }, 1, 0) }, caption: 'No baja al final', isCorrect: false },
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 0, actions: [{ type: 'move', dx: 0, dy: 1 }, ...buildActionMoveLoop(3, { type: 'paint', color: 'red' }, 1, 0)] }, caption: 'Baja primero y pinta la fila inferior', isCorrect: false },
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 0, actions: [...buildPairMoves(3, 1, 0, 0, 0).map((a, i) => i % 2 ? { type: 'paint', color: 'black' } : a), { type: 'move', dx: 0, dy: 1 }] }, caption: 'Pinta negro en lugar de rojo', isCorrect: false }
+      ],
+      explanation: 'Primero repite 3 veces (derecha + pintar rojo), y al salir del ciclo baja 1 casilla.'
+    },
+    {
+      key: 'p_g3_mod',
+      difficulty: 'avanzado',
+      codeSnippet: 'A: REPETIR 3 VECES: PINTAR ROJO + DERECHA\nB: REPETIR 5 VECES: PINTAR ROJO + DERECHA',
+      question: 'Al comparar los bloques A y B, ¿cuál es la diferencia exacta?',
+      options: [
+        { text: 'Con B avanza y pinta 2 casillas más (5 en lugar de 3).', isCorrect: true },
+        { text: 'Con B pinta exactamente la misma cantidad que con A.', isCorrect: false },
+        { text: 'Con B retrocede 2 casillas hacia la izquierda.', isCorrect: false }
+      ],
+      explanation: '5 − 3 = 2 repeticiones adicionales del mismo par de instrucciones.'
+    }
+  ],
+  4: [
+    {
+      key: 'p_g4_nested1',
+      difficulty: 'facil',
+      codeSnippet: 'REPETIR 2 VECES:\n  - REPETIR 3 VECES:\n      - MOVER HACIA LA DERECHA\n  - MOVER HACIA ABAJO',
+      question: 'En esta repetición anidada cerca del molino, ¿cuántos pasos a la derecha da Bity en total?',
+      options: [
+        { text: '6 pasos hacia la derecha (2 × 3).', isCorrect: true },
+        { text: '5 pasos hacia la derecha (2 + 3).', isCorrect: false },
+        { text: '3 pasos hacia la derecha.', isCorrect: false }
+      ],
+      explanation: 'El ciclo externo se ejecuta 2 veces y cada vez repite 3 pasos a la derecha: 2 × 3 = 6.'
+    },
+    {
+      key: 'p_g4_img1',
+      difficulty: 'medio',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA\n  - MOVER HACIA ABAJO',
+      question: 'Elegí el diagrama correcto para este código en la plaza del pueblo:',
+      visualOptions: [
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildPairMoves(3, 1, 0, 0, 1) }, caption: 'Escalera de 3 derecha y 3 abajo en orden', isCorrect: true },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: [...buildLinearMoves(3, 1, 0), ...buildLinearMoves(3, 0, 1)] }, caption: 'Primero 3 derecha seguidos y después 3 abajo', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 3, sy: 3, actions: buildPairMoves(3, -1, 0, 0, -1) }, caption: 'Izquierda y arriba', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildLinearMoves(1, 0, 1) }, caption: 'Un solo paso hacia abajo', isCorrect: false }
+      ],
+      explanation: 'Dentro del ciclo alterna derecha y abajo en cada paso, no todo derecha primero.'
+    },
+    {
+      key: 'p_g4_count',
+      difficulty: 'medio',
+      codeSnippet: 'REPETIR 4 VECES:\n  - MOVER HACIA ABAJO\n  - MOVER HACIA LA DERECHA\n  - PINTAR NEGRO',
+      question: '¿Cuántos movimientos totales y cuántas casillas negras produce este bloque?',
+      options: [
+        { text: '8 movimientos en total y 4 casillas pintadas de negro.', isCorrect: true },
+        { text: '4 movimientos en total y 8 casillas pintadas.', isCorrect: false },
+        { text: '12 movimientos en total sin pintar ninguna casilla.', isCorrect: false }
+      ],
+      explanation: 'Cada vuelta tiene 2 movimientos (4 × 2 = 8) y 1 acción de pintura (4 × 1 = 4).'
+    },
+    {
+      key: 'p_g4_img2',
+      difficulty: 'avanzado',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 2 VECES:\n  - REPETIR 2 VECES:\n      - MOVER HACIA LA DERECHA\n      - PINTAR ROJO\n  - MOVER HACIA ABAJO',
+      question: '¿Qué imagen muestra el patrón de este ciclo anidado?',
+      visualOptions: [
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: [{ type: 'move', dx: 1, dy: 0 }, { type: 'paint', color: 'red' }, { type: 'move', dx: 1, dy: 0 }, { type: 'paint', color: 'red' }, { type: 'move', dx: 0, dy: 1 }, { type: 'move', dx: 1, dy: 0 }, { type: 'paint', color: 'red' }, { type: 'move', dx: 1, dy: 0 }, { type: 'paint', color: 'red' }, { type: 'move', dx: 0, dy: 1 }] }, caption: '2 veces (2 derecha pintando rojo + 1 abajo)', isCorrect: true },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildActionMoveLoop(4, { type: 'paint', color: 'red' }, 1, 0) }, caption: 'Solo avanza en fila recta pintando rojo', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildPairMoves(2, 1, 0, 0, 1) }, caption: 'No pinta rojo ni repite 2 pasos por fila', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 4, sy: 3, actions: buildPairMoves(2, -1, 0, 0, -1) }, caption: 'Camino hacia la izquierda y arriba', isCorrect: false }
+      ],
+      explanation: 'Por cada una de las 2 filas avanza 2 casillas pintando rojo y luego desciende 1.'
+    },
+    {
+      key: 'p_g4_err',
+      difficulty: 'avanzado',
+      codeSnippet: 'META: PINTAR 2 FILAS DE 3 CASILLAS\n\nREPETIR 2 VECES:\n  - REPETIR 2 VECES:\n      - PINTAR NEGRO\n      - MOVER HACIA LA DERECHA\n  - MOVER HACIA ABAJO',
+      question: '¿Qué debemos cambiar en el ciclo interior para lograr 3 casillas por fila?',
+      options: [
+        { text: 'Cambiar el REPETIR 2 VECES interior por REPETIR 3 VECES.', isCorrect: true },
+        { text: 'Cambiar el REPETIR 2 VECES exterior por REPETIR 4 VECES.', isCorrect: false },
+        { text: 'Quitar MOVER HACIA ABAJO.', isCorrect: false }
+      ],
+      explanation: 'El ciclo interior controla cuántas casillas pinta por fila.'
+    }
+  ],
+  5: [
+    {
+      key: 'p_g5_nested',
+      difficulty: 'medio',
+      codeSnippet: 'REPETIR 3 VECES:\n  - REPETIR 4 VECES:\n      - MOVER HACIA LA DERECHA\n      - PINTAR ROJO\n  - MOVER HACIA ABAJO',
+      question: '¿Cuántas instrucciones de movimiento y cuántas de pintura ejecuta este algoritmo?',
+      options: [
+        { text: '15 movimientos totales (12 derecha + 3 abajo) y 12 pinturas rojas.', isCorrect: true },
+        { text: '7 movimientos totales y 7 pinturas rojas.', isCorrect: false },
+        { text: '12 movimientos totales y 3 pinturas rojas.', isCorrect: false }
+      ],
+      explanation: 'El ciclo interior corre 3×4=12 veces (derecha + pintar rojo) y el exterior corre 3 veces (abajo).'
+    },
+    {
+      key: 'p_g5_img1',
+      difficulty: 'medio',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA\n  - MOVER HACIA ABAJO',
+      question: 'Seleccioná el gráfico exacto de la traza de ejecución:',
+      visualOptions: [
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildPairMoves(3, 1, 0, 0, 1) }, caption: '3 derecha y 3 abajo alternados', isCorrect: true },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: [...buildLinearMoves(3, 1, 0), ...buildLinearMoves(3, 0, 1)] }, caption: 'Bloque secuencial sin alternancia', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 4, sy: 3, actions: buildPairMoves(3, -1, 0, 0, -1) }, caption: 'Sentido inverso (izquierda y arriba)', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildPairMoves(2, 1, 0, 0, 1) }, caption: 'Solo 2 repeticiones en lugar de 3', isCorrect: false }
+      ],
+      explanation: 'Ejecuta (derecha, abajo) tres veces manteniendo el orden interno del ciclo.'
+    },
+    {
+      key: 'p_g5_err',
+      difficulty: 'avanzado',
+      codeSnippet: 'OBJETIVO: PINTAR 2 ESCALONES ROJOS Y RECOGER 1 REGALO AL FINAL\n\nREPETIR 2 VECES:\n  - MOVER HACIA LA DERECHA\n  - PINTAR ROJO\n  - MOVER HACIA ARRIBA\n  - AGARRAR REGALO',
+      question: '¿Qué corrección evita que AGARRAR REGALO se ejecute en el primer escalón antes de llegar?',
+      options: [
+        { text: 'Sacar AGARRAR REGALO fuera del bloque REPETIR, al final.', isCorrect: true },
+        { text: 'Subir la cantidad de REPETIR 2 VECES a REPETIR 5 VECES.', isCorrect: false },
+        { text: 'Colocar AGARRAR REGALO al principio del bloque.', isCorrect: false }
+      ],
+      explanation: 'Una acción única al final del recorrido debe ubicarse fuera del ciclo.'
+    },
+    {
+      key: 'p_g5_img2',
+      difficulty: 'avanzado',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 2 VECES:\n  - REPETIR 2 VECES:\n      - MOVER HACIA LA DERECHA\n  - MOVER HACIA ABAJO\n  - PINTAR NEGRO',
+      question: '¿Cuál diagrama corresponde al resultado exacto del algoritmo anidado?',
+      visualOptions: [
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: [{ type: 'move', dx: 1, dy: 0 }, { type: 'move', dx: 1, dy: 0 }, { type: 'move', dx: 0, dy: 1 }, { type: 'paint', color: 'black' }, { type: 'move', dx: 1, dy: 0 }, { type: 'move', dx: 1, dy: 0 }, { type: 'move', dx: 0, dy: 1 }, { type: 'paint', color: 'black' }] }, caption: '2 pasos derecha, 1 abajo y pinta negro (×2)', isCorrect: true },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: [{ type: 'move', dx: 1, dy: 0 }, { type: 'paint', color: 'black' }, { type: 'move', dx: 1, dy: 0 }, { type: 'paint', color: 'black' }, { type: 'move', dx: 0, dy: 1 }] }, caption: 'Pinta negro en el ciclo interior', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildLinearMoves(4, 1, 0) }, caption: 'Avanza horizontal sin bajar ni pintar', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: [{ type: 'move', dx: 0, dy: 1 }, { type: 'paint', color: 'black' }] }, caption: 'Solo una iteración', isCorrect: false }
+      ],
+      explanation: 'Solo PINTAR NEGRO y MOVER HACIA ABAJO están fuera del ciclo interior de 2× derecha.'
+    },
+    {
+      key: 'p_g5_comp',
+      difficulty: 'avanzado',
+      codeSnippet: 'SOLUCIÓN A: 6 bloques MOVER HACIA LA DERECHA\nSOLUCIÓN B: REPETIR 2 VECES (REPETIR 3 VECES: MOVER HACIA LA DERECHA)',
+      question: 'Comparando A y B, ¿qué afirmación es verdadera?',
+      options: [
+        { text: 'Ambas mueven 6 casillas a la derecha, pero B usa repetición anidada (2 × 3).', isCorrect: true },
+        { text: 'B mueve solo 5 casillas a la derecha (2 + 3).', isCorrect: false },
+        { text: 'B mueve 36 casillas en total.', isCorrect: false }
+      ],
+      explanation: 'Un ciclo de 2 veces que contiene un ciclo de 3 veces suma 2 × 3 = 6 pasos idénticos.'
+    }
+  ]
+};
+
+const DISCO_QUESTIONS_BY_GRADE = {
+  1: [
+    {
+      key: 'd_g1_img1',
+      difficulty: 'facil',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA',
+      question: 'Elegí la imagen correcta en la pista de baile:',
+      visualOptions: [
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 1, actions: buildLinearMoves(3, 1, 0) }, caption: 'Bity avanza 3 casilleros a la derecha', isCorrect: true },
+        { spec: { cols: 5, rows: 3, sx: 3, sy: 1, actions: buildLinearMoves(3, -1, 0) }, caption: 'Bity avanza 3 casilleros a la izquierda', isCorrect: false },
+        { spec: { cols: 5, rows: 3, sx: 2, sy: 0, actions: buildLinearMoves(1, 0, 1) }, caption: 'Bity avanza 1 casillero abajo', isCorrect: false },
+        { spec: { cols: 5, rows: 3, sx: 2, sy: 1, actions: [] }, caption: 'Bity permanece quieto', isCorrect: false }
+      ],
+      explanation: 'REPETIR 3 VECES con MOVER HACIA LA DERECHA avanza 3 casilleros hacia la derecha.'
+    },
+    {
+      key: 'd_g1_img2',
+      difficulty: 'facil',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 2 VECES:\n  - BAILAR\n  - MOVER HACIA LA DERECHA',
+      question: '¿Qué imagen muestra la secuencia exacta de baile y avance?',
+      visualOptions: [
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 1, actions: buildActionMoveLoop(2, { type: 'icon', kind: 'dance' }, 1, 0) }, caption: 'Baila y avanza a la derecha 2 veces', isCorrect: true },
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 1, actions: buildLinearMoves(2, 1, 0) }, caption: 'Avanza sin bailar', isCorrect: false },
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 1, actions: [{ type: 'icon', kind: 'dance' }] }, caption: 'Baila en el lugar sin moverse', isCorrect: false },
+        { spec: { cols: 5, rows: 3, sx: 3, sy: 1, actions: buildActionMoveLoop(2, { type: 'icon', kind: 'dance' }, -1, 0) }, caption: 'Baila avanzando a la izquierda', isCorrect: false }
+      ],
+      explanation: 'En cada una de las 2 vueltas Bity baila (♫) y avanza 1 paso a la derecha.'
+    },
+    {
+      key: 'd_g1_img3',
+      difficulty: 'medio',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 3 VECES:\n  - ENCENDER LUZ\n  - MOVER HACIA ABAJO',
+      question: 'Seleccioná la imagen con el recorrido correcto de luces:',
+      visualOptions: [
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 0, actions: buildActionMoveLoop(3, { type: 'paint', color: 'lit' }, 0, 1).map((a, idx) => a.type === 'paint' ? a : a).reduce((acc, a, i) => i % 2 === 0 ? [...acc, { type: 'paint', color: 'lit' }, { type: 'icon', kind: 'bulb' }] : [...acc, a], []) }, caption: 'Enciende 3 luces bajando en columna', isCorrect: true },
+        { spec: { cols: 4, rows: 4, sx: 0, sy: 1, actions: buildActionMoveLoop(3, { type: 'paint', color: 'lit' }, 1, 0) }, caption: 'Enciende luces hacia la derecha', isCorrect: false },
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 3, actions: buildActionMoveLoop(3, { type: 'paint', color: 'lit' }, 0, -1) }, caption: 'Sube encendiendo luces', isCorrect: false },
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 0, actions: [{ type: 'paint', color: 'lit' }, { type: 'move', dx: 0, dy: 1 }] }, caption: 'Enciende 1 sola luz', isCorrect: false }
+      ],
+      explanation: 'Enciende una luz de discoteca (💡) y baja un lugar, tres veces seguidas.'
+    },
+    {
+      key: 'd_g1_text1',
+      difficulty: 'facil',
+      codeSnippet: 'REPETIR 4 VECES:\n  - BAILAR',
+      question: '¿Para qué sirve usar REPETIR 4 VECES en la pista de baile?',
+      options: [
+        { text: 'Para que Bity baile 4 veces usando un solo bloque REPETIR.', isCorrect: true },
+        { text: 'Para apagar toda la música de la discoteca.', isCorrect: false },
+        { text: 'Para que Bity salga volando del escenario.', isCorrect: false }
+      ],
+      explanation: 'REPETIR 4 VECES hace la misma acción cuatro veces sin escribirla cuatro veces.'
+    },
+    {
+      key: 'd_g1_text2',
+      difficulty: 'medio',
+      codeSnippet: 'REPETIR 2 VECES:\n  - AGARRAR OBJETO\n  - MOVER HACIA LA DERECHA',
+      question: '¿Cuántos objetos disco recoge Bity si hay uno en su casilla y otro a la derecha?',
+      options: [
+        { text: '2 objetos.', isCorrect: true },
+        { text: '1 objeto.', isCorrect: false },
+        { text: '4 objetos.', isCorrect: false }
+      ],
+      explanation: 'Cada repetición agarra 1 objeto y avanza 1 paso hacia la derecha.'
+    }
+  ],
+  2: [
+    {
+      key: 'd_g2_img1',
+      difficulty: 'facil',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA',
+      question: 'En la zona DJ, elegí la imagen que muestra este código:',
+      visualOptions: [
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 1, actions: buildLinearMoves(3, 1, 0) }, caption: 'Avanza 3 casilleros a la derecha', isCorrect: true },
+        { spec: { cols: 5, rows: 3, sx: 3, sy: 1, actions: buildLinearMoves(3, -1, 0) }, caption: 'Avanza 3 casilleros a la izquierda', isCorrect: false },
+        { spec: { cols: 5, rows: 3, sx: 1, sy: 0, actions: buildLinearMoves(1, 0, 1) }, caption: 'Avanza 1 casillero hacia abajo', isCorrect: false },
+        { spec: { cols: 5, rows: 3, sx: 2, sy: 1, actions: [] }, caption: 'No se mueve de su casillero', isCorrect: false }
+      ],
+      explanation: 'Repite 3 veces el movimiento hacia la derecha.'
+    },
+    {
+      key: 'd_g2_img2',
+      difficulty: 'medio',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 2 VECES:\n  - BAILAR\n  - MOVER HACIA LA DERECHA',
+      question: '¿Cuál imagen representa la coreografía correcta?',
+      visualOptions: [
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 1, actions: buildActionMoveLoop(2, { type: 'icon', kind: 'dance' }, 1, 0) }, caption: 'Baila y se mueve a la derecha 2 veces', isCorrect: true },
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 1, actions: buildActionMoveLoop(3, { type: 'icon', kind: 'dance' }, 1, 0) }, caption: 'Baila 3 veces en lugar de 2', isCorrect: false },
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 1, actions: [{ type: 'move', dx: 1, dy: 0 }, { type: 'move', dx: 1, dy: 0 }, { type: 'icon', kind: 'dance' }] }, caption: 'Primero camina todo y baila solo al final', isCorrect: false },
+        { spec: { cols: 5, rows: 3, sx: 4, sy: 1, actions: buildActionMoveLoop(2, { type: 'icon', kind: 'dance' }, -1, 0) }, caption: 'Avanza hacia la izquierda', isCorrect: false }
+      ],
+      explanation: 'Respeta el orden: baila y avanza a la derecha, 2 veces.'
+    },
+    {
+      key: 'd_g2_img3',
+      difficulty: 'medio',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 3 VECES:\n  - ENCENDER LUZ\n  - MOVER HACIA ABAJO',
+      question: 'Elegí la imagen con las luces encendidas en el orden correcto:',
+      visualOptions: [
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 0, actions: [{ type: 'paint', color: 'lit' }, { type: 'icon', kind: 'bulb' }, { type: 'move', dx: 0, dy: 1 }, { type: 'paint', color: 'lit' }, { type: 'icon', kind: 'bulb' }, { type: 'move', dx: 0, dy: 1 }, { type: 'paint', color: 'lit' }, { type: 'icon', kind: 'bulb' }, { type: 'move', dx: 0, dy: 1 }] }, caption: 'Enciende 3 luces verticales bajando', isCorrect: true },
+        { spec: { cols: 4, rows: 4, sx: 0, sy: 1, actions: buildActionMoveLoop(3, { type: 'paint', color: 'lit' }, 1, 0) }, caption: 'Enciende luces horizontalmente a la derecha', isCorrect: false },
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 0, actions: buildLinearMoves(3, 0, 1) }, caption: 'Baja 3 pasos sin encender luces', isCorrect: false },
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 0, actions: [{ type: 'paint', color: 'lit' }, { type: 'move', dx: 0, dy: 1 }] }, caption: 'Solo enciende 1 luz y baja 1 paso', isCorrect: false }
+      ],
+      explanation: 'Enciende 3 luces en columna mientras baja una casilla en cada paso.'
+    },
+    {
+      key: 'd_g2_text1',
+      difficulty: 'facil',
+      codeSnippet: 'REPETIR 4 VECES:\n  - ENCENDER LUZ\n  - BAILAR',
+      question: '¿Cuántas instrucciones ejecuta Bity en total dentro de este bloque?',
+      options: [
+        { text: '8 instrucciones (4 luces y 4 bailes).', isCorrect: true },
+        { text: '4 instrucciones en total.', isCorrect: false },
+        { text: '2 instrucciones en total.', isCorrect: false }
+      ],
+      explanation: 'Son 2 instrucciones dentro de un ciclo de 4 vueltas: 4 × 2 = 8.'
+    },
+    {
+      key: 'd_g2_text2',
+      difficulty: 'avanzado',
+      codeSnippet: 'CAMBIAR:\nREPETIR 2 VECES: ENCENDER LUZ\nPOR:\nREPETIR 5 VECES: ENCENDER LUZ',
+      question: '¿Qué efecto ocurre en la discoteca con este cambio?',
+      options: [
+        { text: 'La luz se enciende 5 veces en vez de 2.', isCorrect: true },
+        { text: 'Las luces quedan apagadas todo el nivel.', isCorrect: false },
+        { text: 'Bity retrocede 3 casillas.', isCorrect: false }
+      ],
+      explanation: 'Al aumentar el número de repeticiones de 2 a 5, la acción ocurre 3 veces más.'
+    }
+  ],
+  3: [
+    {
+      key: 'd_g3_text1',
+      difficulty: 'facil',
+      codeSnippet: 'REPETIR 4 VECES:\n  - MOVER HACIA LA DERECHA\n  - MOVER HACIA ARRIBA',
+      question: '¿Qué recorrido realizará Bity en el salón de espejos?',
+      options: [
+        { text: 'Sube 4 veces en escalera diagonal hacia arriba y la derecha.', isCorrect: true },
+        { text: 'Camina en línea recta hacia la izquierda.', isCorrect: false },
+        { text: 'Baja 4 casillas sin ir a la derecha.', isCorrect: false }
+      ],
+      explanation: 'Combinar derecha y arriba dentro de REPETIR 4 VECES forma 4 escalones subiendo.'
+    },
+    {
+      key: 'd_g3_img1',
+      difficulty: 'medio',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 3 VECES:\n  - ENCENDER LUZ\n  - MOVER HACIA ABAJO',
+      question: 'Seleccioná la imagen que muestra este programa de iluminación:',
+      visualOptions: [
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 0, actions: [{ type: 'paint', color: 'lit' }, { type: 'icon', kind: 'bulb' }, { type: 'move', dx: 0, dy: 1 }, { type: 'paint', color: 'lit' }, { type: 'icon', kind: 'bulb' }, { type: 'move', dx: 0, dy: 1 }, { type: 'paint', color: 'lit' }, { type: 'icon', kind: 'bulb' }, { type: 'move', dx: 0, dy: 1 }] }, caption: '3 luces encendidas hacia abajo', isCorrect: true },
+        { spec: { cols: 4, rows: 4, sx: 0, sy: 1, actions: buildActionMoveLoop(3, { type: 'paint', color: 'lit' }, 1, 0) }, caption: '3 luces hacia la derecha', isCorrect: false },
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 0, actions: buildLinearMoves(3, 0, 1) }, caption: 'Solo movimientos sin encender luces', isCorrect: false },
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 3, actions: buildActionMoveLoop(3, { type: 'paint', color: 'lit' }, 0, -1) }, caption: 'Hacia arriba en vez de hacia abajo', isCorrect: false }
+      ],
+      explanation: 'Cada una de las 3 vueltas ilumina la casilla actual y baja a la siguiente.'
+    },
+    {
+      key: 'd_g3_img2',
+      difficulty: 'medio',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 2 VECES:\n  - BAILAR\n  - MOVER HACIA LA DERECHA',
+      question: '¿Cuál tarjeta representa exactamente este paso noventero?',
+      visualOptions: [
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 1, actions: buildActionMoveLoop(2, { type: 'icon', kind: 'dance' }, 1, 0) }, caption: 'Baila y avanza 1 a la derecha (×2)', isCorrect: true },
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 1, actions: [{ type: 'icon', kind: 'dance' }, { type: 'icon', kind: 'dance' }, { type: 'move', dx: 1, dy: 0 }] }, caption: 'Baila 2 veces quieto y avanza 1 vez', isCorrect: false },
+        { spec: { cols: 5, rows: 3, sx: 3, sy: 1, actions: buildActionMoveLoop(2, { type: 'icon', kind: 'dance' }, -1, 0) }, caption: 'Avanza hacia la izquierda', isCorrect: false },
+        { spec: { cols: 5, rows: 3, sx: 0, sy: 1, actions: buildLinearMoves(2, 1, 0) }, caption: 'No ejecuta BAILAR', isCorrect: false }
+      ],
+      explanation: 'Bailar + mover a la derecha se ejecuta en pareja dos veces.'
+    },
+    {
+      key: 'd_g3_err',
+      difficulty: 'avanzado',
+      codeSnippet: 'OBJETIVO: PRENDER 4 LUCES DE NEÓN AL AVANZAR A LA DERECHA\n\nREPETIR 4 VECES:\n  - MOVER HACIA LA DERECHA\nENCENDER LUZ',
+      question: '¿Qué falla en este código de la consola de DJ?',
+      options: [
+        { text: 'ENCENDER LUZ quedó afuera de REPETIR y solo prende 1 luz al final.', isCorrect: true },
+        { text: 'MOVER HACIA LA DERECHA debería ejecutarse 1 sola vez.', isCorrect: false },
+        { text: 'Falta agregar BAILAR tres veces.', isCorrect: false }
+      ],
+      explanation: 'Para encender 4 luces al avanzar, ENCENDER LUZ debe estar adentro del bloque REPETIR.'
+    },
+    {
+      key: 'd_g3_text2',
+      difficulty: 'medio',
+      codeSnippet: 'REPETIR 5 VECES:\n  - MOVER HACIA LA DERECHA\n  - BAILAR',
+      question: '¿Cuántas veces baila y cuántas veces avanza Bity en este desafío?',
+      options: [
+        { text: 'Avanza 5 veces y baila 5 veces (10 acciones en total).', isCorrect: true },
+        { text: 'Avanza 1 vez y baila 5 veces.', isCorrect: false },
+        { text: 'Avanza 5 veces y baila 1 vez al terminar.', isCorrect: false }
+      ],
+      explanation: 'Ambas instrucciones están dentro del bloque de 5 repeticiones.'
+    }
+  ],
+  4: [
+    {
+      key: 'd_g4_text1',
+      difficulty: 'facil',
+      codeSnippet: 'REPETIR 4 VECES:\n  - MOVER HACIA LA DERECHA\n  - MOVER HACIA ARRIBA',
+      question: '¿Qué recorrido describe Bity en la pista luminosa?',
+      options: [
+        { text: 'Avanza 4 veces derecha y arriba, subiendo en escalera 4 niveles.', isCorrect: true },
+        { text: 'Da vueltas en un cuadrado de 1×1.', isCorrect: false },
+        { text: 'Desciende 4 casillas hacia la izquierda.', isCorrect: false }
+      ],
+      explanation: 'Cada ciclo avanza +1 derecha y +1 arriba, formando 4 escalones ascendentes.'
+    },
+    {
+      key: 'd_g4_nested',
+      difficulty: 'medio',
+      codeSnippet: 'REPETIR 2 VECES:\n  - REPETIR 3 VECES:\n      - ENCENDER LUZ\n      - MOVER HACIA LA DERECHA\n  - MOVER HACIA ABAJO',
+      question: '¿Cuántas luces enciende Bity en esta coreografía de dos filas?',
+      options: [
+        { text: '6 luces en total (2 filas de 3 luces).', isCorrect: true },
+        { text: '3 luces en total.', isCorrect: false },
+        { text: '5 luces en total (2 + 3).', isCorrect: false }
+      ],
+      explanation: '2 vueltas externas por 3 vueltas internas = 6 luces iluminadas.'
+    },
+    {
+      key: 'd_g4_img1',
+      difficulty: 'medio',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 3 VECES:\n  - ENCENDER LUZ\n  - MOVER HACIA ABAJO',
+      question: 'Seleccioná el resultado exacto de estas instrucciones:',
+      visualOptions: [
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 0, actions: [{ type: 'paint', color: 'lit' }, { type: 'icon', kind: 'bulb' }, { type: 'move', dx: 0, dy: 1 }, { type: 'paint', color: 'lit' }, { type: 'icon', kind: 'bulb' }, { type: 'move', dx: 0, dy: 1 }, { type: 'paint', color: 'lit' }, { type: 'icon', kind: 'bulb' }, { type: 'move', dx: 0, dy: 1 }] }, caption: '3 luces encendidas bajando en orden', isCorrect: true },
+        { spec: { cols: 4, rows: 4, sx: 0, sy: 1, actions: buildActionMoveLoop(3, { type: 'paint', color: 'lit' }, 1, 0) }, caption: '3 luces encendidas hacia la derecha', isCorrect: false },
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 0, actions: [{ type: 'move', dx: 0, dy: 1 }, { type: 'move', dx: 0, dy: 1 }, { type: 'move', dx: 0, dy: 1 }, { type: 'paint', color: 'lit' }] }, caption: 'Solo prende la última casilla abajo', isCorrect: false },
+        { spec: { cols: 4, rows: 4, sx: 1, sy: 3, actions: buildActionMoveLoop(3, { type: 'paint', color: 'lit' }, 0, -1) }, caption: 'Sube encendiendo luces', isCorrect: false }
+      ],
+      explanation: 'Enciende primero y luego desciende, completando 3 luces en columna.'
+    },
+    {
+      key: 'd_g4_img2',
+      difficulty: 'avanzado',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 2 VECES:\n  - REPETIR 2 VECES:\n      - MOVER HACIA LA DERECHA\n      - BAILAR\n  - MOVER HACIA ABAJO',
+      question: '¿Qué diagrama muestra fielmente este baile noventero anidado?',
+      visualOptions: [
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: [{ type: 'move', dx: 1, dy: 0 }, { type: 'icon', kind: 'dance' }, { type: 'move', dx: 1, dy: 0 }, { type: 'icon', kind: 'dance' }, { type: 'move', dx: 0, dy: 1 }, { type: 'move', dx: 1, dy: 0 }, { type: 'icon', kind: 'dance' }, { type: 'move', dx: 1, dy: 0 }, { type: 'icon', kind: 'dance' }, { type: 'move', dx: 0, dy: 1 }] }, caption: '2 pasos derecha con baile + 1 abajo (×2)', isCorrect: true },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildActionMoveLoop(4, { type: 'icon', kind: 'dance' }, 1, 0) }, caption: 'Solo avanza horizontal sin bajar', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildPairMoves(2, 1, 0, 0, 1) }, caption: 'Escalera sin pasos de baile', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 4, sy: 3, actions: buildPairMoves(2, -1, 0, 0, -1) }, caption: 'Hacia la izquierda y arriba', isCorrect: false }
+      ],
+      explanation: 'Cada una de las 2 filas avanza 2 casillas bailando y baja una fila.'
+    },
+    {
+      key: 'd_g4_comp',
+      difficulty: 'avanzado',
+      codeSnippet: 'BLOQUE 1: REPETIR 3 VECES (BAILAR + MOVER DERECHA)\nBLOQUE 2: REPETIR 5 VECES (BAILAR + MOVER DERECHA)',
+      question: 'Si comparamos el Bloque 1 con el Bloque 2, ¿cuántos bailes y pasos cambian?',
+      options: [
+        { text: 'El Bloque 2 suma 2 bailes y 2 pasos más hacia la derecha.', isCorrect: true },
+        { text: 'Ambos producen la misma distancia final.', isCorrect: false },
+        { text: 'El Bloque 2 hace que Bity baile menos veces.', isCorrect: false }
+      ],
+      explanation: 'Al pasar de 3 a 5 repeticiones se ejecutan 2 pares adicionales.'
+    }
+  ],
+  5: [
+    {
+      key: 'd_g5_nested',
+      difficulty: 'medio',
+      codeSnippet: 'REPETIR 3 VECES:\n  - REPETIR 4 VECES:\n      - MOVER HACIA LA DERECHA\n      - ENCENDER LUZ\n  - MOVER HACIA ARRIBA\n  - BAILAR',
+      question: '¿Cuántas luces, cuántos bailes y cuántos movimientos en total ejecuta este show?',
+      options: [
+        { text: '12 luces, 3 bailes y 15 movimientos en total.', isCorrect: true },
+        { text: '7 luces, 4 bailes y 12 movimientos.', isCorrect: false },
+        { text: '12 luces, 12 bailes y 12 movimientos.', isCorrect: false }
+      ],
+      explanation: 'Ciclo interno: 3×4 = 12 luces y 12 pasos derecha. Ciclo externo: 3 subidas + 3 bailes.'
+    },
+    {
+      key: 'd_g5_img1',
+      difficulty: 'medio',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 4 VECES:\n  - MOVER HACIA LA DERECHA\n  - MOVER HACIA ARRIBA',
+      question: 'Elegí la imagen que representa el recorrido de esta secuencia:',
+      visualOptions: [
+        { spec: { cols: 5, rows: 5, sx: 0, sy: 4, actions: buildPairMoves(4, 1, 0, 0, -1) }, caption: '4 escalones subiendo hacia la derecha', isCorrect: true },
+        { spec: { cols: 5, rows: 5, sx: 0, sy: 0, actions: buildPairMoves(4, 1, 0, 0, 1) }, caption: '4 escalones bajando hacia la derecha', isCorrect: false },
+        { spec: { cols: 5, rows: 5, sx: 0, sy: 4, actions: buildLinearMoves(4, 1, 0) }, caption: 'Solo línea horizontal recta', isCorrect: false },
+        { spec: { cols: 5, rows: 5, sx: 0, sy: 4, actions: [...buildLinearMoves(4, 0, -1), ...buildLinearMoves(4, 1, 0)] }, caption: 'Primero sube todo y después gira a la derecha', isCorrect: false }
+      ],
+      explanation: 'Alterna derecha y arriba 4 veces consecutivas desde abajo a la izquierda.'
+    },
+    {
+      key: 'd_g5_err',
+      difficulty: 'avanzado',
+      codeSnippet: 'META: UN CUADRADO DE LUCES (3 DERECHA, 3 ABAJO, 3 IZQUIERDA, 3 ARRIBA)\n\nREPETIR 4 VECES:\n  - REPETIR 2 VECES: MOVER + ENCENDER LUZ\n  - GIRAR DIRECCIÓN',
+      question: 'Si la secuencia de giro es correcta, ¿qué parámetro causa que el cuadrado sea más chico?',
+      options: [
+        { text: 'El ciclo interior repite 2 veces en lugar de 3 por cada lado.', isCorrect: true },
+        { text: 'El ciclo exterior repite 4 lados y debería repetir 6.', isCorrect: false },
+        { text: 'Sobra GIRAR DIRECCIÓN al final.', isCorrect: false }
+      ],
+      explanation: 'Cada uno de los 4 lados requiere 3 repeticiones internas para medir 3 casillas.'
+    },
+    {
+      key: 'd_g5_img2',
+      difficulty: 'avanzado',
+      questionKind: 'image_select',
+      codeSnippet: 'REPETIR 2 VECES:\n  - REPETIR 2 VECES:\n      - ENCENDER LUZ\n      - MOVER HACIA LA DERECHA\n  - BAILAR\n  - MOVER HACIA ABAJO',
+      question: 'Seleccioná el mapa exacto ejecutado en la pista VIP:',
+      visualOptions: [
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: [{ type: 'paint', color: 'lit' }, { type: 'move', dx: 1, dy: 0 }, { type: 'paint', color: 'lit' }, { type: 'move', dx: 1, dy: 0 }, { type: 'icon', kind: 'dance' }, { type: 'move', dx: 0, dy: 1 }, { type: 'paint', color: 'lit' }, { type: 'move', dx: 1, dy: 0 }, { type: 'paint', color: 'lit' }, { type: 'move', dx: 1, dy: 0 }, { type: 'icon', kind: 'dance' }, { type: 'move', dx: 0, dy: 1 }] }, caption: '2 luces a la derecha, baila al final y baja (×2)', isCorrect: true },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildActionMoveLoop(4, { type: 'paint', color: 'lit' }, 1, 0) }, caption: 'Todas en una sola línea horizontal', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 0, sy: 0, actions: buildPairMoves(2, 1, 0, 0, 1) }, caption: 'Sin luces ni baile', isCorrect: false },
+        { spec: { cols: 5, rows: 4, sx: 4, sy: 3, actions: buildActionMoveLoop(2, { type: 'paint', color: 'lit' }, -1, 0) }, caption: 'Hacia la izquierda sin bajar', isCorrect: false }
+      ],
+      explanation: 'Enciende 2 luces hacia la derecha, baila en esa esquina, baja y repite otra fila.'
+    },
+    {
+      key: 'd_g5_comp',
+      difficulty: 'avanzado',
+      codeSnippet: 'OPCIÓN A: REPETIR 3 VECES (REPETIR 2 VECES: MOVER DERECHA + BAILAR)\nOPCIÓN B: REPETIR 6 VECES (MOVER DERECHA + BAILAR)',
+      question: '¿Cómo se comparan ambas opciones en el escenario principal?',
+      options: [
+        { text: 'Ejecutan exactamente el mismo recorrido de 6 pasos y 6 bailes.', isCorrect: true },
+        { text: 'La opción A ejecuta solo 5 pasos y la B ejecuta 6.', isCorrect: false },
+        { text: 'La opción B ejecuta 12 bailes.', isCorrect: false }
+      ],
+      explanation: '3 × 2 = 6 ejecuciones idénticas del par (MOVER DERECHA + BAILAR).'
+    }
+  ]
+};
+
+(function appendPuebloYDiscoQuestions() {
+  for (let grade = 1; grade <= 5; grade++) {
+    const pList = PUEBLO_QUESTIONS_BY_GRADE[grade] || [];
+    pList.forEach(tpl => {
+      BITY_QUESTION_BANK.push({
+        id: `g${grade}_repeticiones_pueblo_${tpl.key}`,
+        grade,
+        category: 'repeticiones_pueblo',
+        difficulty: tpl.difficulty || 'medio',
+        questionKind: tpl.questionKind || 'text',
+        codeSnippet: tpl.codeSnippet,
+        question: tpl.question,
+        options: tpl.options ? tpl.options.map(o => ({ ...o })) : undefined,
+        visualOptions: tpl.visualOptions ? tpl.visualOptions.map(v => ({ ...v })) : undefined,
+        explanation: tpl.explanation
+      });
+    });
+
+    const dList = DISCO_QUESTIONS_BY_GRADE[grade] || [];
+    dList.forEach(tpl => {
+      BITY_QUESTION_BANK.push({
+        id: `g${grade}_repeticiones_disco_${tpl.key}`,
+        grade,
+        category: 'repeticiones_disco',
+        difficulty: tpl.difficulty || 'medio',
+        questionKind: tpl.questionKind || 'text',
+        codeSnippet: tpl.codeSnippet,
+        question: tpl.question,
+        options: tpl.options ? tpl.options.map(o => ({ ...o })) : undefined,
+        visualOptions: tpl.visualOptions ? tpl.visualOptions.map(v => ({ ...v })) : undefined,
+        explanation: tpl.explanation
+      });
+    });
+  }
+})();
+
 class BityQuestionManager {
   constructor() {
     this.history = [];
     this.maxHistoryPerCategory = 8;
+    this.currentRunIds = new Set();
+    this.previousRunIds = new Set();
+    this.dynamicCounter = 0;
+  }
+
+  startNewLevelRun() {
+    this.previousRunIds = new Set(this.currentRunIds);
+    this.currentRunIds.clear();
   }
 
   /**
@@ -5731,9 +6588,10 @@ class BityQuestionManager {
    * @param {string} category - Categoría ('instrucciones', 'programacion', 'algoritmos', 'matematica', 'repeticiones_bosque', 'repeticiones_playa')
    * @param {number} level - Nivel del juego (1 a 5)
    * @param {string|null} preferredDifficulty - Dificultad preferida opcional ('facil', 'medio', 'avanzado')
+   * @param {string|null} preferredKind - Tipo de pregunta opcional ('text', 'image_select')
    * @returns {Object} Pregunta con opciones formateadas y desordenadas aleatoriamente
    */
-  getQuestion(grade = 1, category = 'instrucciones', level = 1, preferredDifficulty = null) {
+  getQuestion(grade = 1, category = 'instrucciones', level = 1, preferredDifficulty = null, preferredKind = null) {
     const targetGrade = parseInt(grade) || 1;
     const isGradeOne = targetGrade === 1;
 
@@ -5753,24 +6611,49 @@ class BityQuestionManager {
       pool = fallback;
     }
 
-    // 2. Filtrar por dificultad preferida cuando se solicita progresión en el nivel
+    // 2. Filtrar por dificultad preferida y tipo cuando se solicita progresión en el nivel
     let scopedPool = pool;
     if (preferredDifficulty) {
-      const diffMatches = pool.filter(q => q.difficulty === preferredDifficulty);
+      const diffMatches = scopedPool.filter(q => q.difficulty === preferredDifficulty);
       if (diffMatches.length > 0) {
         scopedPool = diffMatches;
       }
     }
-
-    // 3. Filtrar preguntas que no estén en el historial reciente
-    let available = scopedPool.filter(q => !this.history.includes(q.id));
-
-    // Si se agotó el subconjunto por dificultad, intentar en todo el pool del grado/categoría antes de reiniciar
-    if (available.length === 0 && scopedPool !== pool) {
-      available = pool.filter(q => !this.history.includes(q.id));
+    if (preferredKind) {
+      const kindMatches = scopedPool.filter(q => (q.questionKind || 'text') === preferredKind);
+      if (kindMatches.length > 0) {
+        scopedPool = kindMatches;
+      }
     }
 
-    // Si se agotó el banco disponible en el historial, reiniciar el historial de esta categoría
+    const isFresh = (q) => !this.currentRunIds.has(q.id) && !this.previousRunIds.has(q.id);
+
+    // 3. Evitar repetir preguntas de esta partida ni de la partida inmediatamente anterior
+    let available = scopedPool.filter(q => isFresh(q) && !this.history.includes(q.id));
+    if (available.length === 0 && preferredDifficulty) {
+      const kindPool = preferredKind ? pool.filter(q => (q.questionKind || 'text') === preferredKind) : pool;
+      available = kindPool.filter(q => isFresh(q) && !this.history.includes(q.id));
+      if (available.length === 0) {
+        available = kindPool.filter(isFresh);
+      }
+    }
+    if (available.length === 0 && !preferredKind) {
+      available = pool.filter(isFresh);
+    }
+
+    // Si en Pueblo o Discoteca el banco estático de ese grado se agotó tras reinicios, generar variante dinámica validada
+    if (available.length === 0 && (catNorm === 'repeticiones_pueblo' || catNorm === 'repeticiones_disco')) {
+      const dynVariant = this.generateValidatedRepeatQuestion(targetGrade, catNorm, preferredKind || 'text');
+      if (dynVariant) {
+        this.currentRunIds.add(dynVariant.id);
+        return this._formatQuestion(dynVariant, isGradeOne);
+      }
+    }
+
+    // Fallback clásico para categorías 1-5 si historial general se llenó
+    if (available.length === 0) {
+      available = scopedPool.filter(q => !this.history.includes(q.id));
+    }
     if (available.length === 0) {
       const lastId = this.history.filter(id => id.startsWith(`g${targetGrade}_${catNorm}`)).pop();
       this.history = this.history.filter(id => !id.startsWith(`g${targetGrade}_${catNorm}`) || id === lastId);
@@ -5781,7 +6664,8 @@ class BityQuestionManager {
     // 4. Selección aleatoria entre las disponibles
     const selected = available[Math.floor(Math.random() * available.length)];
 
-    // 5. Registrar en el historial
+    // 5. Registrar en historial y partida actual
+    this.currentRunIds.add(selected.id);
     this.history.push(selected.id);
     if (this.history.length > 50) {
       this.history.shift();
@@ -5792,23 +6676,157 @@ class BityQuestionManager {
   }
 
   /**
+   * Genera variantes dinámicas validadas de REPETICIONES cuando el estudiante reinicia reiteradas veces.
+   */
+  generateValidatedRepeatQuestion(grade = 1, category = 'repeticiones_pueblo', kind = 'text') {
+    const targetGrade = parseInt(grade) || 1;
+    const isDisco = category === 'repeticiones_disco';
+    const seqNum = ++this.dynamicCounter;
+    const dirs = [
+      { label: 'MOVER HACIA LA DERECHA', dx: 1, dy: 0, sx: 0, sy: 1, opp: 'MOVER HACIA LA IZQUIERDA', odx: -1, ody: 0, osx: 4, osy: 1 },
+      { label: 'MOVER HACIA ARRIBA', dx: 0, dy: -1, sx: 2, sy: 3, opp: 'MOVER HACIA ABAJO', odx: 0, ody: 1, osx: 2, osy: 0 },
+      { label: 'MOVER HACIA ABAJO', dx: 0, dy: 1, sx: 2, sy: 0, opp: 'MOVER HACIA ARRIBA', odx: 0, ody: -1, osx: 2, osy: 3 }
+    ];
+    const dir = dirs[seqNum % dirs.length];
+    const minReps = targetGrade === 1 ? 2 : 3;
+    const maxReps = targetGrade === 1 ? 4 : 5;
+    const n = minReps + (seqNum % (maxReps - minReps + 1));
+
+    if (kind === 'image_select') {
+      const actionDef = isDisco
+        ? { instr: 'ENCENDER LUZ', pre: { type: 'paint', color: 'lit' }, extraIcon: { type: 'icon', kind: 'bulb' }, verb: 'enciende luz' }
+        : { instr: 'PINTAR ROJO', pre: { type: 'paint', color: 'red' }, extraIcon: null, verb: 'pinta rojo' };
+
+      const makeActions = (count, preObj, iconObj, dx, dy) => {
+        const res = [];
+        for (let i = 0; i < count; i++) {
+          if (preObj) res.push({ ...preObj });
+          if (iconObj) res.push({ ...iconObj });
+          res.push({ type: 'move', dx, dy });
+        }
+        return res;
+      };
+
+      const wrongCount = Math.max(1, n - 1);
+      const raw = {
+        id: `dyn_g${targetGrade}_${category}_img_${Date.now()}_${seqNum}`,
+        grade: targetGrade,
+        category,
+        difficulty: targetGrade >= 4 ? 'avanzado' : 'medio',
+        questionKind: 'image_select',
+        codeSnippet: `REPETIR ${n} VECES:\n  - ${actionDef.instr}\n  - ${dir.label}`,
+        question: 'Seleccioná la imagen que muestra la ejecución exacta de este nuevo código:',
+        visualOptions: [
+          {
+            spec: { cols: 5, rows: 4, sx: dir.sx, sy: dir.sy, actions: makeActions(n, actionDef.pre, actionDef.extraIcon, dir.dx, dir.dy) },
+            caption: `${n} veces ${actionDef.verb} y ${dir.label.toLowerCase()}`,
+            isCorrect: true
+          },
+          {
+            spec: { cols: 5, rows: 4, sx: dir.osx, sy: dir.osy, actions: makeActions(n, actionDef.pre, actionDef.extraIcon, dir.odx, dir.ody) },
+            caption: `Va en dirección opuesta (${dir.opp.toLowerCase()})`,
+            isCorrect: false
+          },
+          {
+            spec: { cols: 5, rows: 4, sx: dir.sx, sy: dir.sy, actions: buildLinearMoves(n, dir.dx, dir.dy) },
+            caption: `Se mueve ${n} veces sin ${actionDef.verb}`,
+            isCorrect: false
+          },
+          {
+            spec: { cols: 5, rows: 4, sx: dir.sx, sy: dir.sy, actions: makeActions(wrongCount, actionDef.pre, actionDef.extraIcon, dir.dx, dir.dy) },
+            caption: `Solo repite ${wrongCount} ${wrongCount === 1 ? 'vez' : 'veces'}`,
+            isCorrect: false
+          }
+        ],
+        explanation: `Ejecuta ${actionDef.instr} y ${dir.label} exactamente ${n} veces.`
+      };
+      if (raw.visualOptions.filter(v => v.isCorrect).length === 1) return raw;
+    }
+
+    // Variante textual validada
+    if (targetGrade >= 4) {
+      const a = 2 + (seqNum % 2); // 2 o 3
+      const b = 2 + ((seqNum + 1) % 3); // 2, 3 o 4
+      const total = a * b;
+      const sumWrong = a + b;
+      const diffWrong = total + a;
+      const action2 = isDisco ? 'BAILAR' : 'MOVER HACIA ABAJO';
+      const raw = {
+        id: `dyn_g${targetGrade}_${category}_txt_${Date.now()}_${seqNum}`,
+        grade: targetGrade,
+        category,
+        difficulty: 'avanzado',
+        questionKind: 'text',
+        codeSnippet: `REPETIR ${a} VECES:\n  - REPETIR ${b} VECES:\n      - ${dir.label}\n  - ${action2}`,
+        question: `¿Cuántas veces ejecuta ${dir.label} y cuántas ${action2}?`,
+        options: [
+          { text: `${total} veces ${dir.label.toLowerCase()} y ${a} veces ${action2.toLowerCase()}.`, isCorrect: true },
+          { text: `${sumWrong} veces ${dir.label.toLowerCase()} y ${b} veces ${action2.toLowerCase()}.`, isCorrect: false },
+          { text: `${diffWrong} veces ${dir.label.toLowerCase()} y ${total} veces ${action2.toLowerCase()}.`, isCorrect: false }
+        ],
+        explanation: `Ciclo interno: ${a} × ${b} = ${total}. Ciclo externo: ${a}.`
+      };
+      if (raw.options.filter(o => o.isCorrect).length === 1) return raw;
+    }
+
+    const totalMoves = targetGrade === 1 ? n : n * 2;
+    const secondInstr = isDisco ? 'BAILAR' : 'PINTAR NEGRO';
+    const raw = {
+      id: `dyn_g${targetGrade}_${category}_txt_${Date.now()}_${seqNum}`,
+      grade: targetGrade,
+      category,
+      difficulty: targetGrade === 1 ? 'facil' : 'medio',
+      questionKind: 'text',
+      codeSnippet: targetGrade === 1
+        ? `REPETIR ${n} VECES:\n  - ${dir.label}`
+        : `REPETIR ${n} VECES:\n  - ${dir.label}\n  - ${secondInstr}`,
+      question: targetGrade === 1
+        ? '¿Cuántas veces realiza Bity la instrucción dentro del bloque REPETIR?'
+        : '¿Cuántas instrucciones ejecuta Bity en total al terminar el bloque?',
+      options: [
+        { text: `${totalMoves} veces en total.`, isCorrect: true },
+        { text: `${totalMoves + 2} veces en total.`, isCorrect: false },
+        { text: `${Math.max(1, totalMoves - 1)} veces en total.`, isCorrect: false }
+      ],
+      explanation: targetGrade === 1
+        ? `REPETIR ${n} VECES ejecuta su instrucción ${n} veces.`
+        : `2 instrucciones × ${n} repeticiones = ${totalMoves} ejecuciones totales.`
+    };
+    return raw.options.filter(o => o.isCorrect).length === 1 ? raw : null;
+  }
+
+  /**
    * Formatea una pregunta mezclando las opciones y adaptando el texto a mayúsculas si es 1.er grado.
    */
   _formatQuestion(rawQ, isGradeOne = false) {
+    const isImageSelect = rawQ.questionKind === 'image_select' && Array.isArray(rawQ.visualOptions);
+    const sourceList = isImageSelect ? rawQ.visualOptions : rawQ.options;
+
     // Copiar y desordenar opciones (Fisher-Yates shuffle)
-    const shuffledOpts = rawQ.options.map((opt, idx) => ({ ...opt, origIdx: idx }));
+    const shuffledOpts = sourceList.map((opt, idx) => ({ ...opt, origIdx: idx }));
     for (let i = shuffledOpts.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [shuffledOpts[i], shuffledOpts[j]] = [shuffledOpts[j], shuffledOpts[i]];
     }
 
-    const labels = ['A', 'B', 'C'];
+    const labels = ['A', 'B', 'C', 'D'];
     const formattedOptions = shuffledOpts.map((opt, idx) => {
+      const lbl = labels[idx] || String(idx + 1);
+      if (isImageSelect) {
+        const cap = opt.caption ? (isGradeOne ? opt.caption.toUpperCase() : opt.caption) : '';
+        return {
+          label: lbl,
+          text: `${lbl}. ${cap}`,
+          caption: cap,
+          svgHtml: renderCodeExecutionSvg(opt.spec, isGradeOne),
+          isCorrect: opt.isCorrect === true
+        };
+      }
       const rawText = opt.text;
       const text = isGradeOne ? rawText.toUpperCase() : rawText;
       return {
-        label: labels[idx],
-        text: `${labels[idx]}. ${text}`,
+        label: lbl,
+        text: `${lbl}. ${text}`,
         isCorrect: opt.isCorrect === true
       };
     });
@@ -5824,6 +6842,7 @@ class BityQuestionManager {
       grade: rawQ.grade,
       category: rawQ.category,
       difficulty: rawQ.difficulty,
+      questionKind: isImageSelect ? 'image_select' : 'text',
       codeSnippet: formattedCode,
       question: formattedQ,
       options: formattedOptions,
@@ -5833,6 +6852,8 @@ class BityQuestionManager {
 
   resetHistory() {
     this.history = [];
+    this.currentRunIds.clear();
+    this.previousRunIds.clear();
   }
 }
 
@@ -5840,11 +6861,13 @@ class BityQuestionManager {
 if (typeof window !== 'undefined') {
   window.BITY_QUESTION_BANK = BITY_QUESTION_BANK;
   window.BityQuestionManager = BityQuestionManager;
+  window.renderCodeExecutionSvg = renderCodeExecutionSvg;
 }
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     BITY_QUESTION_BANK,
-    BityQuestionManager
+    BityQuestionManager,
+    renderCodeExecutionSvg
   };
 }

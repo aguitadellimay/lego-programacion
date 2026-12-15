@@ -66,14 +66,18 @@ class BityPlatformerGame {
 
     // Sistema de audio y preferencia del usuario
     this.soundEnabled = (typeof localStorage !== 'undefined' && localStorage.getItem('lego_bity_plat_sound') === 'false') ? false : true;
+    this.discoMusicEnabled = true;
     this.audioCtx = null;
     this.stormRainNode = null;
     this.stormRainGain = null;
+    this.discoMusicTimer = null;
+    this.discoStep = 0;
 
     // Estado de despegue cinemático para la nave del Nivel 3
     this.isTakingOff = false;
     this.takeoffTimer = 0;
     this.shipOffsetY = 0;
+    this.bityDanceTimer = 0;
 
     // Peligros, clima, decoración y animales ambientales
     this.hazards = [];
@@ -85,6 +89,7 @@ class BityPlatformerGame {
 
     // Puntaje y preguntas respondidas en el nivel actual
     this.score = 0;
+    this.correctCollectibleIds = new Set();
     this.questionsAnswered = {
       flower: false,
       mushroom: false,
@@ -166,7 +171,7 @@ class BityPlatformerGame {
   }
 
   // ========================================================
-  // CONFIGURACIÓN DE LOS CINCO NIVELES
+  // CONFIGURACIÓN DE LOS SIETE NIVELES
   // ========================================================
 
   loadLevelConfig(levelNum) {
@@ -178,14 +183,19 @@ class BityPlatformerGame {
     this.lives = this.maxLives;
     this.timeRemaining = this.timeLimitSeconds;
     this.score = 0;
+    this.bityDanceTimer = 0;
     this.sceneryProps = [];
     this.sceneryAnimals = [];
+    this.correctCollectibleIds = new Set();
     this.questionsAnswered = {
       flower: false,
       mushroom: false,
       mushroom2: false,
       math: false
     };
+    if (this.questionManager && typeof this.questionManager.startNewLevelRun === 'function') {
+      this.questionManager.startNewLevelRun();
+    }
 
     // Modificador de velocidad según el grado escolar
     // 1.° grado más calmo (0.85); 5.° grado más ágil (1.35)
@@ -628,7 +638,7 @@ class BityPlatformerGame {
 
       this.goal = { x: 3070, y: 250, w: 76, h: 140, type: 'forest_arch' };
 
-    } else {
+    } else if (levelNum === 5) {
       // ----------------------------------------------------
       // NIVEL 5: AVENTURA EN LA PLAYA (REPETICIONES)
       // ----------------------------------------------------
@@ -735,6 +745,346 @@ class BityPlatformerGame {
       ];
 
       this.goal = { x: 3245, y: 245, w: 74, h: 145, type: 'beach_lighthouse' };
+
+    } else if (levelNum === 6) {
+      // ----------------------------------------------------
+      // NIVEL 6: EL PUEBLO DE LOS ANIMALES (6400px - 7 SECTORES)
+      // ----------------------------------------------------
+      this.levelName = this.isGradeOne ? 'EL PUEBLO DE LOS ANIMALES' : 'El Pueblo de los Animales';
+      this.theme = 'village';
+      this.worldWidth = 6400;
+      this.worldHeight = 450;
+      this.timeLimitSeconds = 360;
+      this.timeRemaining = 360;
+
+      // 7 Checkpoints (uno por cada sector del pueblo)
+      this.checkpointZones = [
+        { x: 0, cp: { x: 60, y: 342 } },       // 1. Entrada al pueblo
+        { x: 920, cp: { x: 950, y: 342 } },    // 2. Zona de establos y caballos
+        { x: 1860, cp: { x: 1900, y: 342 } },  // 3. Plaza central
+        { x: 2780, cp: { x: 2810, y: 342 } },  // 4. Sector de granjas y animales
+        { x: 3760, cp: { x: 3790, y: 342 } },  // 5. Camino del molino
+        { x: 4680, cp: { x: 4720, y: 342 } },  // 6. Zona del estanque
+        { x: 5580, cp: { x: 5620, y: 342 } }   // 7. Camino final hacia la meta
+      ];
+      this.safeCheckpoint = { x: 60, y: 342 };
+      this.hazards = [];
+      this.weather = { isRaining: false, raindrops: [], lightningTimer: 0, lightningAlpha: 0, thunderTimer: 0 };
+
+      // Suelo rural con arroyos y zona de estanque
+      this.groundSegments = [
+        { x: 0, y: 390, w: 830, h: 60 },
+        { x: 930, y: 390, w: 840, h: 60 },
+        { x: 1870, y: 390, w: 820, h: 60 },
+        { x: 2790, y: 390, w: 880, h: 60 },
+        { x: 3770, y: 390, w: 820, h: 60 },
+        { x: 4700, y: 390, w: 780, h: 60 },
+        { x: 5580, y: 390, w: 820, h: 60 }
+      ];
+
+      // Charcos de agua / barro en la plaza y sector de granjas
+      this.puddles = [
+        { x: 2150, y: 386, w: 72, h: 12 },
+        { x: 3180, y: 386, w: 84, h: 12 },
+        { x: 5110, y: 386, w: 96, h: 12 }
+      ];
+
+      // Obstáculos sólidos rurales + plataformas y caminos alternativos elevados
+      this.platforms = [
+        // Sector 1: Entrada al pueblo (cajas, cercos, camino superior sobre casas)
+        { x: 245, y: 356, w: 40, h: 34, type: 'solid_brick', subtype: 'crate' },
+        { x: 430, y: 354, w: 46, h: 36, type: 'solid_brick', subtype: 'fence' },
+        { x: 525, y: 295, w: 120, h: 18, type: 'wood_dock' },
+        { x: 685, y: 245, w: 110, h: 18, type: 'wood_dock' },
+        { x: 845, y: 315, w: 75, h: 18, type: 'wood_dock' },
+
+        // Sector 2: Zona de establos y caballos (fardos, altillo alternativo, herramientas)
+        { x: 1120, y: 354, w: 44, h: 36, type: 'solid_brick', subtype: 'haybale' },
+        { x: 1260, y: 292, w: 140, h: 18, type: 'wood_dock' },
+        { x: 1440, y: 235, w: 140, h: 18, type: 'wood_dock' },
+        { x: 1620, y: 354, w: 42, h: 36, type: 'solid_brick', subtype: 'tools' },
+        { x: 1780, y: 315, w: 82, h: 18, isMoving: true, axis: 'x', minX: 1765, maxX: 1845, speedX: 1.3 * gradeSpeedScale, dirX: 1, vx: 0, vy: 0 },
+
+        // Sector 3: Plaza central (piedras, pérgola alternativa, bancos)
+        { x: 2040, y: 356, w: 42, h: 34, type: 'solid_brick', subtype: 'stone' },
+        { x: 2135, y: 295, w: 125, h: 18, type: 'wood_dock' },
+        { x: 2305, y: 240, w: 125, h: 18, type: 'wood_dock' },
+        { x: 2495, y: 354, w: 46, h: 36, type: 'solid_brick', subtype: 'cart' },
+        { x: 2705, y: 312, w: 78, h: 18, type: 'wood_dock' },
+
+        // Sector 4: Granjas y animales (carreta, fardos, camino alternativo)
+        { x: 2980, y: 356, w: 42, h: 34, type: 'solid_brick', subtype: 'log' },
+        { x: 3140, y: 295, w: 135, h: 18, type: 'wood_dock' },
+        { x: 3325, y: 240, w: 130, h: 18, type: 'wood_dock' },
+        { x: 3515, y: 354, w: 44, h: 36, type: 'solid_brick', subtype: 'haybale' },
+        { x: 3685, y: 312, w: 80, h: 18, isMoving: true, axis: 'x', minX: 3665, maxX: 3745, speedX: 1.35 * gradeSpeedScale, dirX: -1, vx: 0, vy: 0 },
+
+        // Sector 5: Camino del molino (ascenso por aspas/plataformas móviles)
+        { x: 3960, y: 354, w: 42, h: 36, type: 'solid_brick', subtype: 'crate' },
+        { x: 4075, y: 298, w: 120, h: 18, type: 'wood_dock' },
+        { x: 4240, y: 238, w: 130, h: 18, isMoving: true, axis: 'y', minY: 205, maxY: 315, speedY: 1.25 * gradeSpeedScale, dirY: 1, vx: 0, vy: 0 },
+        { x: 4425, y: 290, w: 110, h: 18, type: 'wood_dock' },
+        { x: 4605, y: 315, w: 82, h: 18, type: 'wood_dock' },
+
+        // Sector 6: Zona del estanque (puentes sobre el agua y rocas)
+        { x: 4865, y: 354, w: 44, h: 36, type: 'solid_brick', subtype: 'stone' },
+        { x: 4990, y: 295, w: 135, h: 18, type: 'wood_dock' },
+        { x: 5175, y: 245, w: 135, h: 18, type: 'wood_dock' },
+        { x: 5490, y: 318, w: 82, h: 18, isMoving: true, axis: 'x', minX: 5475, maxX: 5555, speedX: 1.4 * gradeSpeedScale, dirX: 1, vx: 0, vy: 0 },
+
+        // Sector 7: Recta final hacia la meta del pueblo
+        { x: 5755, y: 356, w: 44, h: 34, type: 'solid_brick', subtype: 'fence' },
+        { x: 5915, y: 296, w: 125, h: 18, type: 'wood_dock' },
+        { x: 6085, y: 354, w: 42, h: 36, type: 'solid_brick', subtype: 'haybale' }
+      ];
+
+      this.bumpBlocks = [
+        { x: 340, y: 255, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 1310, y: 205, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 2180, y: 205, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 3190, y: 205, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 4120, y: 210, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 5040, y: 205, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 5960, y: 208, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 }
+      ];
+
+      // 6 desafíos progresivos de REPETICIONES alternando texto + selección de imágenes
+      this.collectibles = [
+        { id: 'c_pueblo_1', x: 720, y: 205, w: 34, h: 34, type: 'village_trigger', icon: '🪧', cat: 'repeticiones_pueblo', difficulty: 'facil', questionKind: 'text', timedSeconds: 60, collected: false, glow: '#22c55e' },
+        { id: 'c_pueblo_2', x: 1490, y: 195, w: 34, h: 34, type: 'village_trigger', icon: '🧲', cat: 'repeticiones_pueblo', difficulty: 'facil', questionKind: 'image_select', timedSeconds: 60, collected: false, glow: '#f59e0b' },
+        { id: 'c_pueblo_3', x: 2350, y: 200, w: 34, h: 34, type: 'village_trigger', icon: '🔔', cat: 'repeticiones_pueblo', difficulty: 'medio', questionKind: 'text', timedSeconds: 60, collected: false, glow: '#38bdf8' },
+        { id: 'c_pueblo_4', x: 3370, y: 200, w: 34, h: 34, type: 'village_trigger', icon: '🧺', cat: 'repeticiones_pueblo', difficulty: 'medio', questionKind: 'image_select', timedSeconds: 60, collected: false, glow: '#ec4899' },
+        { id: 'c_pueblo_5', x: 4465, y: 250, w: 34, h: 34, type: 'village_trigger', icon: '🌾', cat: 'repeticiones_pueblo', difficulty: 'avanzado', questionKind: 'text', timedSeconds: 60, collected: false, glow: '#eab308' },
+        { id: 'c_pueblo_6', x: 5225, y: 205, w: 34, h: 34, type: 'village_trigger', icon: '🦆', cat: 'repeticiones_pueblo', difficulty: 'avanzado', questionKind: 'image_select', timedSeconds: 60, collected: false, glow: '#14b8a6' }
+      ];
+
+      // Animales con colisión real (velocidades y pausas distintas; nunca bloquean permanentemente el camino)
+      this.enemies = [
+        { type: 'chicken', x: 600, y: 364, w: 32, h: 26, minX: 515, maxX: 775, speed: 1.85 * gradeSpeedScale, dir: 1, facing: 'right', stepPhase: 0 },
+        { type: 'horse', x: 1220, y: 344, w: 54, h: 46, minX: 1185, maxX: 1580, speed: 2.15 * gradeSpeedScale, dir: 1, facing: 'right', pauseTimer: 0, pauseDuration: 0.65, stepPhase: 0.4 },
+        { type: 'dog', x: 2210, y: 356, w: 42, h: 34, minX: 2115, maxX: 2445, speed: 1.95 * gradeSpeedScale, dir: -1, facing: 'left', pauseTimer: 0, pauseDuration: 0.55, stepPhase: 0.9 },
+        { type: 'cow', x: 3090, y: 348, w: 54, h: 42, minX: 3045, maxX: 3465, speed: 1.15 * gradeSpeedScale, dir: 1, facing: 'right', pauseTimer: 0, pauseDuration: 0.9, stepPhase: 0.2 },
+        { type: 'sheep', x: 4090, y: 356, w: 44, h: 34, minX: 4030, maxX: 4490, speed: 1.0 * gradeSpeedScale, dir: -1, facing: 'left', pauseTimer: 0, pauseDuration: 0.85, stepPhase: 1.5 },
+        { type: 'chicken', x: 4320, y: 364, w: 32, h: 26, minX: 4160, maxX: 4540, speed: 1.95 * gradeSpeedScale, dir: 1, facing: 'right', stepPhase: 1.1 },
+        { type: 'dog', x: 5030, y: 356, w: 42, h: 34, minX: 4935, maxX: 5410, speed: 1.9 * gradeSpeedScale, dir: 1, facing: 'right', pauseTimer: 0, pauseDuration: 0.5, stepPhase: 0.7 },
+        { type: 'cow', x: 5865, y: 348, w: 54, h: 42, minX: 5815, maxX: 6045, speed: 1.2 * gradeSpeedScale, dir: -1, facing: 'left', pauseTimer: 0, pauseDuration: 0.8, stepPhase: 0.3 },
+        { type: 'horse', x: 6160, y: 344, w: 54, h: 46, minX: 6135, maxX: 6225, speed: 1.75 * gradeSpeedScale, dir: 1, facing: 'right', pauseTimer: 0, pauseDuration: 0.7, stepPhase: 1.2 }
+      ];
+
+      // Animales decorativos ambientales: patos en el estanque, pájaros volando, ovejas/vacas pastando en corrales de fondo
+      this.sceneryAnimals = [
+        { type: 'bird', x: 180, y: 78, baseY: 78, minX: 80, maxX: 1100, speed: 1.45, dir: 1, wingPhase: 0.2, color: '#38bdf8' },
+        { type: 'bird', x: 1580, y: 68, baseY: 68, minX: 1150, maxX: 2550, speed: 1.55, dir: -1, wingPhase: 1.4, color: '#facc15' },
+        { type: 'bird', x: 3150, y: 80, baseY: 80, minX: 2650, maxX: 4200, speed: 1.4, dir: 1, wingPhase: 0.8, color: '#f472b6' },
+        { type: 'bird', x: 4950, y: 72, baseY: 72, minX: 4300, maxX: 6200, speed: 1.6, dir: -1, wingPhase: 2.1, color: '#4ade80' },
+        { type: 'duck', x: 4615, y: 408, baseY: 408, minX: 4595, maxX: 4685, speed: 0.55, dir: 1, bobPhase: 0.2 },
+        { type: 'duck', x: 5510, y: 408, baseY: 408, minX: 5485, maxX: 5565, speed: 0.6, dir: -1, bobPhase: 1.5 },
+        { type: 'duck', x: 5140, y: 382, baseY: 382, minX: 5115, maxX: 5190, speed: 0.5, dir: 1, bobPhase: 0.9 }
+      ];
+
+      // Elementos arquitectónicos y naturales rurales en múltiples sectores
+      this.sceneryProps = [
+        { kind: 'village_house', x: 140, y: 390, roofColor: '#ef4444', wallColor: '#fef3c7' },
+        { kind: 'tree', x: 315, y: 390, scale: 1.05, shade: 'oak' },
+        { kind: 'flower', x: 375, y: 390, color: '#f472b6' },
+        { kind: 'village_house', x: 560, y: 390, roofColor: '#3b82f6', wallColor: '#fde68a' },
+        { kind: 'bush', x: 760, y: 390, scale: 1.0 },
+        { kind: 'barn', x: 1020, y: 390 },
+        { kind: 'trough', x: 1200, y: 390 },
+        { kind: 'corral_fence', x: 1380, y: 390, w: 150 },
+        { kind: 'tree', x: 1700, y: 390, scale: 1.15, shade: 'emerald' },
+        { kind: 'plaza_fountain', x: 2230, y: 390 },
+        { kind: 'village_house', x: 1965, y: 390, roofColor: '#f97316', wallColor: '#e0f2fe' },
+        { kind: 'flower', x: 2370, y: 390, color: '#facc15' },
+        { kind: 'garden_bed', x: 2900, y: 390 },
+        { kind: 'barn', x: 3270, y: 390 },
+        { kind: 'trough', x: 3440, y: 390 },
+        { kind: 'tree', x: 3590, y: 390, scale: 1.1, shade: 'pine' },
+        { kind: 'windmill', x: 4230, y: 390 },
+        { kind: 'bush', x: 4410, y: 390, scale: 1.1 },
+        { kind: 'village_house', x: 4800, y: 390, roofColor: '#a855f7', wallColor: '#fef9c3' },
+        { kind: 'pond_reeds', x: 4650, y: 390 },
+        { kind: 'pond_reeds', x: 5530, y: 390 },
+        { kind: 'garden_bed', x: 5680, y: 390 },
+        { kind: 'village_house', x: 5970, y: 390, roofColor: '#10b981', wallColor: '#ffedd5' }
+      ];
+
+      this.goal = { x: 6260, y: 245, w: 80, h: 145, type: 'village_plaza_goal' };
+
+    } else {
+      // ----------------------------------------------------
+      // NIVEL 7: LA DISCOTECA DE BITY (6600px - 10 SECTORES - AÑOS 90)
+      // ----------------------------------------------------
+      this.levelName = this.isGradeOne ? 'LA DISCOTECA DE BITY' : 'La Discoteca de Bity';
+      this.theme = 'disco';
+      this.worldWidth = 6600;
+      this.worldHeight = 450;
+      this.timeLimitSeconds = 360;
+      this.timeRemaining = 360;
+
+      // 10 Checkpoints correspondientes a los 10 sectores de la discoteca
+      this.checkpointZones = [
+        { x: 0, cp: { x: 60, y: 342 } },       // 1. Entrada
+        { x: 690, cp: { x: 720, y: 342 } },    // 2. Primer salón de baile
+        { x: 1360, cp: { x: 1390, y: 342 } },  // 3. Sector robots bailarines
+        { x: 2040, cp: { x: 2080, y: 342 } },  // 4. Pasillo de luces y neón
+        { x: 2700, cp: { x: 2740, y: 342 } },  // 5. Zona bola de espejos
+        { x: 3380, cp: { x: 3420, y: 342 } },  // 6. Segundo salón de baile
+        { x: 4060, cp: { x: 4100, y: 342 } },  // 7. Sector de DJ
+        { x: 4760, cp: { x: 4800, y: 342 } },  // 8. Zona VIP
+        { x: 5440, cp: { x: 5480, y: 342 } },  // 9. Pasillo final
+        { x: 6060, cp: { x: 6100, y: 342 } }   // 10. Escenario principal
+      ];
+      this.safeCheckpoint = { x: 60, y: 342 };
+      this.puddles = [];
+      this.weather = { isRaining: false, raindrops: [], lightningTimer: 0, lightningAlpha: 0, thunderTimer: 0 };
+
+      // Sectores con pista luminosa y fosos de cables/escenario
+      this.groundSegments = [
+        { x: 0, y: 390, w: 600, h: 60 },
+        { x: 690, y: 390, w: 600, h: 60 },
+        { x: 1370, y: 390, w: 600, h: 60 },
+        { x: 2060, y: 390, w: 580, h: 60 },
+        { x: 2730, y: 390, w: 580, h: 60 },
+        { x: 3400, y: 390, w: 600, h: 60 },
+        { x: 4090, y: 390, w: 600, h: 60 },
+        { x: 4780, y: 390, w: 600, h: 60 },
+        { x: 5470, y: 390, w: 510, h: 60 },
+        { x: 6060, y: 390, w: 540, h: 60 }
+      ];
+
+      // Barrera rítmica predecible en el pasillo de neón (sin impedir el camino, existe pasarela superior)
+      this.hazards = [
+        { type: 'neon_gate', x: 2340, y: 260, w: 24, h: 130, cycleTime: 3.6, activeRatio: 0.35, timer: 0, state: 'inactive' },
+        { type: 'neon_gate', x: 5060, y: 260, w: 24, h: 130, cycleTime: 3.4, activeRatio: 0.35, timer: 1.5, state: 'inactive' }
+      ];
+
+      // Obstáculos de discoteca (parlantes, columnas, consola DJ, cables, barras, mesas) + plataformas neón
+      this.platforms = [
+        // 1. Entrada
+        { x: 260, y: 350, w: 42, h: 40, type: 'solid_brick', subtype: 'speaker' },
+        { x: 425, y: 295, w: 120, h: 18, type: 'neon_plat' },
+        { x: 605, y: 318, w: 78, h: 18, type: 'neon_plat' },
+
+        // 2. Primer salón de baile
+        { x: 870, y: 354, w: 46, h: 36, type: 'solid_brick', subtype: 'disco_cable' },
+        { x: 990, y: 292, w: 130, h: 18, type: 'neon_plat' },
+        { x: 1140, y: 235, w: 115, h: 18, type: 'neon_plat' },
+        { x: 1295, y: 315, w: 75, h: 18, isMoving: true, axis: 'x', minX: 1280, maxX: 1355, speedX: 1.3 * gradeSpeedScale, dirX: 1, vx: 0, vy: 0 },
+
+        // 3. Sector robots bailarines
+        { x: 1545, y: 348, w: 44, h: 42, type: 'solid_brick', subtype: 'speaker' },
+        { x: 1680, y: 290, w: 125, h: 18, type: 'neon_plat' },
+        { x: 1845, y: 242, w: 105, h: 18, type: 'neon_plat' },
+        { x: 1980, y: 318, w: 76, h: 18, type: 'neon_plat' },
+
+        // 4. Pasillo de luces y neón (pasarela superior segura sobre la barrera rítmica)
+        { x: 2170, y: 300, w: 115, h: 18, type: 'neon_plat' },
+        { x: 2305, y: 242, w: 120, h: 18, type: 'neon_plat' },
+        { x: 2465, y: 352, w: 40, h: 38, type: 'solid_brick', subtype: 'disco_column' },
+        { x: 2645, y: 316, w: 80, h: 18, type: 'neon_plat' },
+
+        // 5. Zona de la bola de espejos
+        { x: 2880, y: 352, w: 44, h: 38, type: 'solid_brick', subtype: 'bar_counter' },
+        { x: 2985, y: 285, w: 125, h: 18, isMoving: true, axis: 'y', minY: 205, maxY: 315, speedY: 1.35 * gradeSpeedScale, dirY: 1, vx: 0, vy: 0 },
+        { x: 3145, y: 235, w: 120, h: 18, type: 'neon_plat' },
+        { x: 3315, y: 315, w: 80, h: 18, type: 'neon_plat' },
+
+        // 6. Segundo salón de baile
+        { x: 3570, y: 354, w: 44, h: 36, type: 'solid_brick', subtype: 'lounge_table' },
+        { x: 3700, y: 292, w: 120, h: 18, type: 'neon_plat' },
+        { x: 3855, y: 235, w: 115, h: 18, type: 'neon_plat' },
+        { x: 4005, y: 315, w: 82, h: 18, isMoving: true, axis: 'x', minX: 3990, maxX: 4075, speedX: 1.45 * gradeSpeedScale, dirX: -1, vx: 0, vy: 0 },
+
+        // 7. Sector de DJ
+        { x: 4255, y: 350, w: 52, h: 40, type: 'solid_brick', subtype: 'dj_deck' },
+        { x: 4380, y: 290, w: 120, h: 18, type: 'neon_plat' },
+        { x: 4530, y: 235, w: 120, h: 18, type: 'neon_plat' },
+        { x: 4695, y: 315, w: 80, h: 18, type: 'neon_plat' },
+
+        // 8. Zona VIP
+        { x: 4935, y: 295, w: 115, h: 18, type: 'neon_plat' },
+        { x: 5065, y: 238, w: 125, h: 18, type: 'neon_plat' },
+        { x: 5230, y: 352, w: 46, h: 38, type: 'solid_brick', subtype: 'speaker' },
+        { x: 5385, y: 315, w: 80, h: 18, isMoving: true, axis: 'x', minX: 5370, maxX: 5455, speedX: 1.5 * gradeSpeedScale, dirX: 1, vx: 0, vy: 0 },
+
+        // 9. Pasillo final
+        { x: 5645, y: 352, w: 44, h: 38, type: 'solid_brick', subtype: 'disco_cable' },
+        { x: 5765, y: 292, w: 120, h: 18, type: 'neon_plat' },
+        { x: 5985, y: 315, w: 76, h: 18, type: 'neon_plat' },
+
+        // 10. Escenario principal (Meta)
+        { x: 6220, y: 350, w: 44, h: 40, type: 'solid_brick', subtype: 'speaker' }
+      ];
+
+      this.bumpBlocks = [
+        { x: 465, y: 210, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 1035, y: 205, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 1720, y: 205, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 2210, y: 210, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 3740, y: 205, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 4420, y: 205, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 5805, y: 205, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 }
+      ];
+
+      // 8 desafíos temáticos de REPETICIONES alternando texto + selección de imágenes
+      this.collectibles = [
+        { id: 'c_disco_1', x: 465, y: 255, w: 34, h: 34, type: 'disco_trigger', icon: '🎫', cat: 'repeticiones_disco', difficulty: 'facil', questionKind: 'text', timedSeconds: 60, collected: false, glow: '#ec4899' },
+        { id: 'c_disco_2', x: 1180, y: 195, w: 34, h: 34, type: 'disco_trigger', icon: '📼', cat: 'repeticiones_disco', difficulty: 'facil', questionKind: 'image_select', timedSeconds: 60, collected: false, glow: '#38bdf8' },
+        { id: 'c_disco_3', x: 1880, y: 202, w: 34, h: 34, type: 'disco_trigger', icon: '🤖', cat: 'repeticiones_disco', difficulty: 'medio', questionKind: 'text', timedSeconds: 60, collected: false, glow: '#a855f7' },
+        { id: 'c_disco_4', x: 2345, y: 202, w: 34, h: 34, type: 'disco_trigger', icon: '⚡', cat: 'repeticiones_disco', difficulty: 'medio', questionKind: 'image_select', timedSeconds: 60, collected: false, glow: '#facc15' },
+        { id: 'c_disco_5', x: 3185, y: 195, w: 34, h: 34, type: 'disco_trigger', icon: '💿', cat: 'repeticiones_disco', difficulty: 'medio', questionKind: 'text', timedSeconds: 60, collected: false, glow: '#22d3ee' },
+        { id: 'c_disco_6', x: 3895, y: 195, w: 34, h: 34, type: 'disco_trigger', icon: '👟', cat: 'repeticiones_disco', difficulty: 'avanzado', questionKind: 'image_select', timedSeconds: 60, collected: false, glow: '#4ade80' },
+        { id: 'c_disco_7', x: 4570, y: 195, w: 34, h: 34, type: 'disco_trigger', icon: '🎧', cat: 'repeticiones_disco', difficulty: 'avanzado', questionKind: 'text', timedSeconds: 60, collected: false, glow: '#f43f5e' },
+        { id: 'c_disco_8', x: 5110, y: 198, w: 34, h: 34, type: 'disco_trigger', icon: '🌟', cat: 'repeticiones_disco', difficulty: 'avanzado', questionKind: 'image_select', timedSeconds: 60, collected: false, glow: '#eab308' }
+      ];
+
+      // Personajes bailarines con colisión controlada (movimiento predecible; pasarelas altas permiten esquivar)
+      this.enemies = [
+        { type: 'dancer_kid', x: 960, y: 348, w: 36, h: 42, minX: 930, maxX: 1220, speed: 1.55 * gradeSpeedScale, dir: 1, facing: 'right', dancePhase: 0, shirtColor: '#ec4899' },
+        { type: 'dancer_robot', x: 1680, y: 346, w: 40, h: 44, minX: 1605, maxX: 1920, speed: 1.75 * gradeSpeedScale, dir: -1, facing: 'left', dancePhase: 1.1 },
+        { type: 'dancer_zombie', x: 2210, y: 348, w: 38, h: 42, minX: 2110, maxX: 2410, speed: 1.45 * gradeSpeedScale, dir: 1, facing: 'right', dancePhase: 0.6 },
+        { type: 'dancer_robot', x: 3020, y: 346, w: 40, h: 44, minX: 2945, maxX: 3260, speed: 1.85 * gradeSpeedScale, dir: 1, facing: 'right', dancePhase: 2.0 },
+        { type: 'dancer_kid', x: 3740, y: 348, w: 36, h: 42, minX: 3635, maxX: 3955, speed: 1.65 * gradeSpeedScale, dir: -1, facing: 'left', dancePhase: 0.4, shirtColor: '#22c55e' },
+        { type: 'dancer_zombie', x: 4440, y: 348, w: 38, h: 42, minX: 4330, maxX: 4645, speed: 1.55 * gradeSpeedScale, dir: 1, facing: 'right', dancePhase: 1.5 },
+        { type: 'dancer_robot', x: 4950, y: 346, w: 40, h: 44, minX: 4845, maxX: 5185, speed: 1.9 * gradeSpeedScale, dir: -1, facing: 'left', dancePhase: 0.9 },
+        { type: 'dancer_zombie', x: 5790, y: 348, w: 38, h: 42, minX: 5710, maxX: 5940, speed: 1.6 * gradeSpeedScale, dir: 1, facing: 'right', dancePhase: 2.3 }
+      ];
+
+      // Bailarines decorativos variados (sin colisión) animando distintos ritmos y pasos
+      this.sceneryAnimals = [
+        { type: 'dancer_bg_kid', x: 185, y: 348, danceStyle: 'arms', phase: 0.1, color: '#38bdf8' },
+        { type: 'dancer_bg_robot', x: 760, y: 346, danceStyle: 'spin', phase: 0.8 },
+        { type: 'dancer_bg_zombie', x: 1120, y: 348, danceStyle: 'hop', phase: 1.5 },
+        { type: 'dancer_bg_kid', x: 1465, y: 348, danceStyle: 'sway', phase: 2.1, color: '#facc15' },
+        { type: 'dancer_bg_zombie', x: 2815, y: 348, danceStyle: 'hop', phase: 0.4 },
+        { type: 'dancer_bg_kid', x: 3490, y: 348, danceStyle: 'arms', phase: 1.2, color: '#f472b6' },
+        { type: 'dancer_bg_robot', x: 4165, y: 346, danceStyle: 'spin', phase: 1.9 },
+        { type: 'dancer_bg_zombie', x: 4860, y: 348, danceStyle: 'sway', phase: 0.7 },
+        { type: 'dancer_bg_kid', x: 6155, y: 348, danceStyle: 'arms', phase: 2.6, color: '#4ade80' },
+        { type: 'dancer_bg_robot', x: 6320, y: 346, danceStyle: 'spin', phase: 0.3 }
+      ];
+
+      // Decoración retro años 90: carteles neón, bolas de espejos, globos, sillones VIP, cabina DJ, barras luminosas
+      this.sceneryProps = [
+        { kind: 'neon_sign', x: 130, y: 120, text: 'DISCO 90s', color: '#f472b6' },
+        { kind: 'balloon_cluster', x: 215, y: 390 },
+        { kind: 'mirror_ball', x: 860, y: 95, radius: 26 },
+        { kind: 'light_bar', x: 1080, y: 390 },
+        { kind: 'mirror_ball', x: 1690, y: 92, radius: 28 },
+        { kind: 'neon_sign', x: 2220, y: 115, text: 'NEON ZONE', color: '#22d3ee' },
+        { kind: 'balloon_cluster', x: 2560, y: 390 },
+        { kind: 'mirror_ball', x: 3060, y: 105, radius: 38 },
+        { kind: 'lounge_sofa', x: 3470, y: 390 },
+        { kind: 'dj_booth', x: 4320, y: 390 },
+        { kind: 'neon_sign', x: 4870, y: 110, text: 'ZONA VIP ★', color: '#facc15' },
+        { kind: 'lounge_sofa', x: 4840, y: 390 },
+        { kind: 'mirror_ball', x: 5150, y: 95, radius: 26 },
+        { kind: 'light_bar', x: 5580, y: 390 },
+        { kind: 'balloon_cluster', x: 6170, y: 390 }
+      ];
+
+      this.goal = { x: 6435, y: 235, w: 96, h: 155, type: 'disco_stage' };
     }
 
     // Inicializar jugador Bity
@@ -781,6 +1131,11 @@ class BityPlatformerGame {
             <button type="button" class="btn-plat-sound-toggle" id="btn-plat-sound-toggle" title="${this.soundEnabled ? 'Silenciar audio' : 'Activar audio'}">
               ${this.soundEnabled ? '🔊' : '🔇'}
             </button>
+            ${this.currentLevelIndex === 7 ? `
+              <button type="button" class="btn-plat-sound-toggle btn-plat-disco-music" id="btn-plat-music-toggle" title="${this.discoMusicEnabled ? 'Pausar música disco' : 'Activar música disco'}">
+                ${this.discoMusicEnabled ? '🎵' : '🎶✖'}
+              </button>
+            ` : ''}
             <div class="plat-hud-lives" id="plat-hud-lives-box" title="Vidas de Bity">
               <span class="plat-hud-label">${this.isGradeOne ? 'VIDAS:' : 'Vidas:'}</span>
               <span class="plat-hud-hearts" id="plat-hearts-display">❤️❤️❤️</span>
@@ -796,6 +1151,8 @@ class BityPlatformerGame {
                 <span class="step-dot ${this.currentLevelIndex === 3 ? 'active' : (this.completedLevels.includes(3) ? 'done' : (this.unlockedLevel >= 3 ? 'unlocked' : 'locked'))}">3</span>
                 <span class="step-dot ${this.currentLevelIndex === 4 ? 'active' : (this.completedLevels.includes(4) ? 'done' : 'unlocked')}" title="El Bosque Misterioso">4</span>
                 <span class="step-dot ${this.currentLevelIndex === 5 ? 'active' : (this.completedLevels.includes(5) ? 'done' : 'unlocked')}" title="Aventura en la Playa">5</span>
+                <span class="step-dot ${this.currentLevelIndex === 6 ? 'active' : (this.completedLevels.includes(6) ? 'done' : 'unlocked')}" title="El Pueblo de los Animales">6</span>
+                <span class="step-dot ${this.currentLevelIndex === 7 ? 'active' : (this.completedLevels.includes(7) ? 'done' : 'unlocked')}" title="La Discoteca de Bity">7</span>
               </div>
             </div>
             <div class="plat-hud-timer-box" id="plat-timer-container">
@@ -810,10 +1167,14 @@ class BityPlatformerGame {
               <span id="plat-score-val">${this.score}</span>
             </div>
             <div class="plat-hud-status-icons" id="plat-collectibles-status">
-              <span id="badge-obj-flower" class="plat-badge-pending" title="Desafío 1">${this.currentLevelIndex === 4 ? '🍄' : (this.currentLevelIndex === 5 ? '🌟' : '🌸')}</span>
-              <span id="badge-obj-mushroom" class="plat-badge-pending" title="Desafío 2">${this.currentLevelIndex === 5 ? '🪨' : '🍄'}</span>
-              <span id="badge-obj-algo" class="plat-badge-pending" title="Desafío 3" style="${this.currentLevelIndex >= 2 ? '' : 'display:none;'}">${this.currentLevelIndex === 4 ? '🍄' : (this.currentLevelIndex === 5 ? '🧭' : '🧩')}</span>
-              <span id="badge-obj-battery" class="plat-badge-pending" title="Desafío 4">${this.currentLevelIndex === 4 ? '🍄' : (this.currentLevelIndex === 5 ? '🐚' : '🔋')}</span>
+              ${this.currentLevelIndex >= 6
+                ? this.collectibles.map(c => `<span id="badge-${c.id}" class="${this.correctCollectibleIds.has(c.id) ? 'plat-badge-done' : 'plat-badge-pending'}" title="Desafío">${c.icon}</span>`).join('')
+                : `
+                  <span id="badge-obj-flower" class="plat-badge-pending" title="Desafío 1">${this.currentLevelIndex === 4 ? '🍄' : (this.currentLevelIndex === 5 ? '🌟' : '🌸')}</span>
+                  <span id="badge-obj-mushroom" class="plat-badge-pending" title="Desafío 2">${this.currentLevelIndex === 5 ? '🪨' : '🍄'}</span>
+                  <span id="badge-obj-algo" class="plat-badge-pending" title="Desafío 3" style="${this.currentLevelIndex >= 2 ? '' : 'display:none;'}">${this.currentLevelIndex === 4 ? '🍄' : (this.currentLevelIndex === 5 ? '🧭' : '🧩')}</span>
+                  <span id="badge-obj-battery" class="plat-badge-pending" title="Desafío 4">${this.currentLevelIndex === 4 ? '🍄' : (this.currentLevelIndex === 5 ? '🐚' : '🔋')}</span>
+                `}
             </div>
           </div>
         </div>
@@ -881,6 +1242,14 @@ class BityPlatformerGame {
     if (btnSound) {
       btnSound.onclick = () => {
         this.toggleSound();
+      };
+    }
+
+    // Botón música disco años 90 (Nivel 7)
+    const btnMusic = document.getElementById('btn-plat-music-toggle');
+    if (btnMusic) {
+      btnMusic.onclick = () => {
+        this.toggleDiscoMusic();
       };
     }
 
@@ -1017,8 +1386,112 @@ class BityPlatformerGame {
       if (this.currentLevelIndex === 3 && this.isRunning && !this.isPausedForModal) {
         this.startStormAmbience();
       }
+      if (this.currentLevelIndex === 7 && this.isStarted && this.discoMusicEnabled && !this.isGameOver) {
+        this.startDiscoMusic();
+      }
     } else {
       this.stopStormAmbience();
+      this.stopDiscoMusic();
+    }
+  }
+
+  toggleDiscoMusic() {
+    this.discoMusicEnabled = !this.discoMusicEnabled;
+    const btn = document.getElementById('btn-plat-music-toggle');
+    if (btn) {
+      btn.textContent = this.discoMusicEnabled ? '🎵' : '🎶✖';
+      btn.title = this.discoMusicEnabled ? 'Pausar música disco' : 'Activar música disco';
+    }
+    if (this.discoMusicEnabled && this.soundEnabled && this.isStarted && this.currentLevelIndex === 7 && !this.isGameOver) {
+      this.startDiscoMusic();
+    } else {
+      this.stopDiscoMusic();
+    }
+  }
+
+  startDiscoMusic() {
+    if (this.discoMusicTimer) return; // Evitar superposición de pistas
+    if (!this.soundEnabled || !this.discoMusicEnabled || typeof window === 'undefined') return;
+    if (window.MagicAudioEngine && !window.MagicAudioEngine.isEnabled()) return;
+
+    this.initAudio();
+    if (!this.audioCtx) return;
+    if (this.audioCtx.state === 'suspended' && typeof this.audioCtx.resume === 'function') {
+      this.audioCtx.resume().catch(() => {});
+    }
+
+    // Secuencia Eurodance / Hip-Hop años 90 alegre e instrumental (16 pasos, ~122 BPM)
+    const bassNotes = [130.81, 130.81, 196.00, 130.81, 103.83, 103.83, 155.56, 103.83, 116.54, 116.54, 174.61, 116.54, 98.00, 146.83, 196.00, 146.83];
+    const leadNotes = [523.25, 0, 622.25, 587.33, 523.25, 0, 466.16, 523.25, 622.25, 0, 698.46, 622.25, 587.33, 523.25, 466.16, 0];
+
+    const playStep = () => {
+      if (!this.soundEnabled || !this.discoMusicEnabled || !this.audioCtx || this.currentLevelIndex !== 7 || this.isGameOver) {
+        this.stopDiscoMusic();
+        return;
+      }
+      if (window.MagicAudioEngine && !window.MagicAudioEngine.isEnabled()) {
+        this.stopDiscoMusic();
+        return;
+      }
+
+      try {
+        const ctx = this.audioCtx;
+        const t = ctx.currentTime;
+        const idx = this.discoStep % 16;
+        this.discoStep++;
+
+        // Bombo electrónico cada 2 pasos (cuatro en el suelo 90s)
+        if (idx % 2 === 0) {
+          const kick = ctx.createOscillator();
+          const kGain = ctx.createGain();
+          kick.type = 'sine';
+          kick.frequency.setValueAtTime(115, t);
+          kick.frequency.exponentialRampToValueAtTime(42, t + 0.09);
+          kGain.gain.setValueAtTime(0.08, t);
+          kGain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+          kick.connect(kGain);
+          kGain.connect(ctx.destination);
+          kick.start(t);
+          kick.stop(t + 0.11);
+        }
+
+        // Bajo sintetizador noventero
+        const bassFreq = bassNotes[idx];
+        const bass = ctx.createOscillator();
+        const bGain = ctx.createGain();
+        bass.type = 'triangle';
+        bass.frequency.setValueAtTime(bassFreq, t);
+        bGain.gain.setValueAtTime(0.045, t);
+        bGain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+        bass.connect(bGain);
+        bGain.connect(ctx.destination);
+        bass.start(t);
+        bass.stop(t + 0.14);
+
+        // Melodía synth pop años 90
+        const leadFreq = leadNotes[idx];
+        if (leadFreq > 0 && !this.isPausedForModal) {
+          const lead = ctx.createOscillator();
+          const lGain = ctx.createGain();
+          lead.type = 'square';
+          lead.frequency.setValueAtTime(leadFreq, t);
+          lGain.gain.setValueAtTime(0.018, t);
+          lGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.12);
+          lead.connect(lGain);
+          lGain.connect(ctx.destination);
+          lead.start(t);
+          lead.stop(t + 0.13);
+        }
+      } catch (e) {}
+    };
+
+    this.discoMusicTimer = setInterval(playStep, 165);
+  }
+
+  stopDiscoMusic() {
+    if (this.discoMusicTimer) {
+      clearInterval(this.discoMusicTimer);
+      this.discoMusicTimer = null;
     }
   }
 
@@ -1298,7 +1771,7 @@ class BityPlatformerGame {
 
     // Resetear posiciones de patrulla de enemigos
     for (const en of this.enemies) {
-      if (['ground', 'wolf', 'crab', 'turtle'].includes(en.type)) {
+      if (['ground', 'wolf', 'crab', 'turtle', 'horse', 'cow', 'sheep', 'chicken', 'dog', 'dancer_kid', 'dancer_robot', 'dancer_zombie'].includes(en.type)) {
         en.x = en.minX + 20;
         en.dir = 1;
         en.facing = 'right';
@@ -1325,6 +1798,10 @@ class BityPlatformerGame {
   gameLoop(currentTime) {
     const dt = Math.min((currentTime - this.lastFrameTime) / 1000, 0.1);
     this.lastFrameTime = currentTime;
+
+    if (this.bityDanceTimer > 0) {
+      this.bityDanceTimer = Math.max(0, this.bityDanceTimer - dt);
+    }
 
     if (this.isRunning && !this.isPausedForModal && !this.isGameOver && !this.isVictory) {
       if (this.isTakingOff) {
@@ -1594,7 +2071,7 @@ class BityPlatformerGame {
     else if (item.type === 'battery') cat = 'matematica';
 
     const questionObj = this.questionManager
-      ? this.questionManager.getQuestion(this.grade, cat, this.currentLevelIndex, item.difficulty || null)
+      ? this.questionManager.getQuestion(this.grade, cat, this.currentLevelIndex, item.difficulty || null, item.questionKind || null)
       : null;
 
     if (item.type === 'battery') {
@@ -1669,10 +2146,12 @@ class BityPlatformerGame {
     for (const h of this.hazards) {
       h.timer += dt;
       const cycle = h.timer % h.cycleTime;
+      const warnStart = h.type === 'neon_gate' ? h.cycleTime * 0.55 : 2.5;
+      const activeStart = h.type === 'neon_gate' ? h.cycleTime * 0.78 : 3.5;
 
-      if (cycle < 2.5) {
+      if (cycle < warnStart) {
         h.state = 'inactive';
-      } else if (cycle < 3.5) {
+      } else if (cycle < activeStart) {
         h.state = 'warning';
         if (Math.random() < 0.25) {
           this.particles.push({
@@ -1680,7 +2159,7 @@ class BityPlatformerGame {
             y: h.y + Math.random() * h.h,
             vx: (Math.random() - 0.5) * 2,
             vy: (Math.random() - 0.5) * 2,
-            color: '#facc15',
+            color: h.type === 'neon_gate' ? '#f472b6' : '#facc15',
             life: 0.35,
             size: 2.5
           });
@@ -1696,14 +2175,16 @@ class BityPlatformerGame {
         ) {
           if (p.invulnerable <= 0) {
             this.playSound('wrong');
-            this.createSparkles(p.x + p.w / 2, p.y + p.h / 2, '#38bdf8', 22);
+            this.createSparkles(p.x + p.w / 2, p.y + p.h / 2, h.type === 'neon_gate' ? '#ec4899' : '#38bdf8', 22);
             this.addFloatingText(
               h.x - 10,
               h.y - 15,
-              this.isGradeOne ? '⚡ ¡DESCARGA ELÉCTRICA!' : '⚡ ¡Descarga eléctrica!',
+              h.type === 'neon_gate'
+                ? (this.isGradeOne ? '✨ ¡BARRERA DE NEÓN!' : '✨ ¡Barrera de neón!')
+                : (this.isGradeOne ? '⚡ ¡DESCARGA ELÉCTRICA!' : '⚡ ¡Descarga eléctrica!'),
               '#ef4444'
             );
-            this.takeDamage('electric_hazard');
+            this.takeDamage(h.type === 'neon_gate' ? 'neon_gate_hazard' : 'electric_hazard');
           }
         }
       }
@@ -1895,6 +2376,56 @@ class BityPlatformerGame {
         ) {
           this.takeDamage('beach_seagull');
         }
+      } else if (['horse', 'cow', 'sheep', 'chicken', 'dog'].includes(en.type)) {
+        // Animales del pueblo: distintas velocidades, pausas para pastar y cambios de dirección
+        if (en.pauseTimer && en.pauseTimer > 0) {
+          en.pauseTimer = Math.max(0, en.pauseTimer - dt);
+        } else {
+          en.x += en.speed * en.dir;
+          en.stepPhase = (en.stepPhase || 0) + (en.type === 'chicken' ? 0.32 : (en.type === 'horse' ? 0.28 : 0.16));
+          if (en.x >= en.maxX) {
+            en.x = en.maxX;
+            en.dir = -1;
+            en.facing = 'left';
+            if (en.pauseDuration) en.pauseTimer = en.pauseDuration;
+          } else if (en.x <= en.minX) {
+            en.x = en.minX;
+            en.dir = 1;
+            en.facing = 'right';
+            if (en.pauseDuration) en.pauseTimer = en.pauseDuration;
+          }
+        }
+
+        if (
+          p.x + p.w > en.x + 6 &&
+          p.x < en.x + en.w - 6 &&
+          p.y + p.h > en.y + 7 &&
+          p.y < en.y + en.h
+        ) {
+          this.takeDamage(`village_${en.type}`);
+        }
+      } else if (['dancer_kid', 'dancer_robot', 'dancer_zombie'].includes(en.type)) {
+        // Bailarines móviles de la discoteca años 90
+        en.x += en.speed * en.dir;
+        en.dancePhase = (en.dancePhase || 0) + 0.2;
+        if (en.x >= en.maxX) {
+          en.x = en.maxX;
+          en.dir = -1;
+          en.facing = 'left';
+        } else if (en.x <= en.minX) {
+          en.x = en.minX;
+          en.dir = 1;
+          en.facing = 'right';
+        }
+
+        if (
+          p.x + p.w > en.x + 5 &&
+          p.x < en.x + en.w - 5 &&
+          p.y + p.h > en.y + 6 &&
+          p.y < en.y + en.h
+        ) {
+          this.takeDamage(`disco_${en.type}`);
+        }
       }
     }
   }
@@ -1903,10 +2434,21 @@ class BityPlatformerGame {
     if (!this.sceneryAnimals || this.sceneryAnimals.length === 0) return;
 
     for (const sa of this.sceneryAnimals) {
-      if (sa.type === 'dove' || sa.type === 'seagull_bg') {
+      if (sa.type === 'dove' || sa.type === 'seagull_bg' || sa.type === 'bird') {
         sa.x += sa.speed * sa.dir;
         sa.wingPhase = (sa.wingPhase || 0) + 0.18 + dt * 2;
         sa.y = sa.baseY + Math.sin(sa.wingPhase * 0.4) * 10;
+        if (sa.x >= sa.maxX) {
+          sa.x = sa.maxX;
+          sa.dir = -1;
+        } else if (sa.x <= sa.minX) {
+          sa.x = sa.minX;
+          sa.dir = 1;
+        }
+      } else if (sa.type === 'duck') {
+        sa.x += sa.speed * sa.dir;
+        sa.bobPhase = (sa.bobPhase || 0) + 0.08 + dt * 2;
+        sa.y = sa.baseY + Math.sin(sa.bobPhase) * 2.5;
         if (sa.x >= sa.maxX) {
           sa.x = sa.maxX;
           sa.dir = -1;
@@ -1927,6 +2469,8 @@ class BityPlatformerGame {
           sa.x = sa.minX;
           sa.dir = 1;
         }
+      } else if (['dancer_bg_kid', 'dancer_bg_robot', 'dancer_bg_zombie'].includes(sa.type)) {
+        sa.phase = (sa.phase || 0) + 0.12 + dt * 2;
       }
     }
   }
@@ -2140,20 +2684,21 @@ class BityPlatformerGame {
         ctx.setLineDash([]);
 
       } else if (h.state === 'active') {
-        // Descarga de plasma eléctrico de alta tensión
-        ctx.fillStyle = '#ef4444';
+        const isNeon = h.type === 'neon_gate';
+        // Descarga de plasma o barrera láser de neón
+        ctx.fillStyle = isNeon ? '#ec4899' : '#ef4444';
         ctx.beginPath();
         ctx.arc(h.x + h.w / 2, h.y + 6, 4, 0, Math.PI * 2);
         ctx.arc(h.x + h.w / 2, h.y + h.h - 6, 4, 0, Math.PI * 2);
         ctx.fill();
 
         // Resplandor de área peligrosa
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+        ctx.fillStyle = isNeon ? 'rgba(236, 72, 153, 0.24)' : 'rgba(56, 189, 248, 0.2)';
         ctx.fillRect(h.x + 2, h.y + 12, h.w - 4, h.h - 24);
 
         // Rayo zig-zag neon
-        ctx.strokeStyle = '#38bdf8';
-        ctx.shadowColor = '#00f0ff';
+        ctx.strokeStyle = isNeon ? '#f472b6' : '#38bdf8';
+        ctx.shadowColor = isNeon ? '#ec4899' : '#00f0ff';
         ctx.shadowBlur = 12;
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -2363,6 +2908,101 @@ class BityPlatformerGame {
       ctx.closePath();
       ctx.fill();
 
+    } else if (this.theme === 'village') {
+      // Nivel 6: El Pueblo de los Animales (cielo rural celeste cálido, sol, nubes, praderas onduladas)
+      sky.addColorStop(0, '#0284c7');
+      sky.addColorStop(0.55, '#7dd3fc');
+      sky.addColorStop(1, '#dcfce7');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, this.worldWidth, this.viewHeight);
+
+      // Sol rural amigable
+      const sunX = this.cameraX + 120;
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+      ctx.beginPath();
+      ctx.arc(sunX, 66, 42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(sunX, 66, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nubes campestres blancas
+      const cloudOffset = (Date.now() / 110) % 440;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      for (let cx = -160 + cloudOffset; cx < this.worldWidth + 200; cx += 440) {
+        ctx.beginPath();
+        ctx.arc(cx, 72, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx + 22, 66, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx + 46, 72, 20, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Colinas verdes suaves en el horizonte
+      ctx.fillStyle = '#4ade80';
+      for (let hx = -80; hx < this.worldWidth + 160; hx += 340) {
+        ctx.beginPath();
+        ctx.moveTo(hx, 390);
+        ctx.quadraticCurveTo(hx + 170, 275, hx + 340, 390);
+        ctx.fill();
+      }
+
+      // Estanque rural azul en la zona 6 (entre x=4600 y x=5600)
+      ctx.fillStyle = '#0ea5e9';
+      ctx.fillRect(4570, 386, 150, 64);
+      ctx.fillRect(5460, 386, 150, 64);
+
+    } else if (this.theme === 'disco') {
+      // Nivel 7: La Discoteca de Bity años 90 (luces neón, láseres sutiles, pista vibrante)
+      sky.addColorStop(0, '#090218');
+      sky.addColorStop(0.5, '#1b073a');
+      sky.addColorStop(1, '#31105c');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, this.worldWidth, this.viewHeight);
+
+      // Cuadrícula luminosa retro 90s sutil en la pared de fondo
+      ctx.strokeStyle = 'rgba(236, 72, 153, 0.14)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < this.worldWidth; gx += 64) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, 390);
+        ctx.stroke();
+      }
+      for (let gy = 55; gy < 390; gy += 55) {
+        ctx.beginPath();
+        ctx.moveTo(this.cameraX, gy);
+        ctx.lineTo(this.cameraX + this.viewWidth, gy);
+        ctx.stroke();
+      }
+
+      // Luces de discoteca y láseres decorativos sin obstruir a Bity
+      const discoColors = ['rgba(56,189,248,0.16)', 'rgba(236,72,153,0.16)', 'rgba(168,85,247,0.16)', 'rgba(74,222,128,0.14)', 'rgba(250,204,21,0.14)'];
+      const pulseStep = Math.floor(Date.now() / 360);
+      for (let lx = 110; lx < this.worldWidth; lx += 310) {
+        if (lx + 180 < this.cameraX - 80 || lx - 180 > this.cameraX + this.viewWidth + 80) continue;
+        const swing = Math.sin(Date.now() / 520 + lx * 0.01) * 95;
+        ctx.fillStyle = discoColors[(pulseStep + Math.floor(lx / 310)) % discoColors.length];
+        ctx.beginPath();
+        ctx.moveTo(lx, 0);
+        ctx.lineTo(lx - 55 + swing, 390);
+        ctx.lineTo(lx + 55 + swing, 390);
+        ctx.closePath();
+        ctx.fill();
+
+        // Rayo láser fino diagonal decorativo
+        ctx.strokeStyle = (pulseStep % 2 === 0) ? 'rgba(34, 211, 238, 0.35)' : 'rgba(244, 114, 182, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(lx, 0);
+        ctx.lineTo(lx + swing * 1.4, 280);
+        ctx.stroke();
+      }
+
     } else {
       // Nivel 3: El planeta de Bity (Tormenta cósmica alienígena con lluvia, nubes y atmósfera electrizante)
       sky.addColorStop(0, '#060310');
@@ -2449,7 +3089,11 @@ class BityPlatformerGame {
           ctx.fillStyle = pr.shade === 'oak' ? '#15803d' : '#166534';
           ctx.beginPath();
           ctx.arc(pr.x, pr.y - 110 * s, 40 * s, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
           ctx.arc(pr.x - 26 * s, pr.y - 92 * s, 28 * s, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
           ctx.arc(pr.x + 26 * s, pr.y - 92 * s, 28 * s, 0, Math.PI * 2);
           ctx.fill();
         }
@@ -2458,7 +3102,11 @@ class BityPlatformerGame {
         ctx.fillStyle = '#22c55e';
         ctx.beginPath();
         ctx.arc(pr.x - 14 * s, pr.y - 12 * s, 14 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
         ctx.arc(pr.x + 14 * s, pr.y - 12 * s, 14 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
         ctx.arc(pr.x, pr.y - 20 * s, 18 * s, 0, Math.PI * 2);
         ctx.fill();
       } else if (pr.kind === 'flower') {
@@ -2568,6 +3216,199 @@ class BityPlatformerGame {
         ctx.beginPath();
         ctx.arc(pr.x, pr.y - 6, 7, 0, Math.PI * 2);
         ctx.fill();
+      } else if (pr.kind === 'village_house') {
+        // Casita colorida de pueblo
+        ctx.fillStyle = pr.wallColor || '#fef3c7';
+        ctx.fillRect(pr.x - 36, pr.y - 66, 72, 66);
+        ctx.fillStyle = pr.roofColor || '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(pr.x - 44, pr.y - 66);
+        ctx.lineTo(pr.x, pr.y - 102);
+        ctx.lineTo(pr.x + 44, pr.y - 66);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(pr.x - 10, pr.y - 34, 20, 34);
+        ctx.fillStyle = '#7dd3fc';
+        ctx.fillRect(pr.x - 28, pr.y - 52, 14, 14);
+        ctx.fillRect(pr.x + 14, pr.y - 52, 14, 14);
+      } else if (pr.kind === 'barn') {
+        // Granero rojo tradicional
+        ctx.fillStyle = '#b91c1c';
+        ctx.fillRect(pr.x - 48, pr.y - 78, 96, 78);
+        ctx.fillStyle = '#7f1d1d';
+        ctx.beginPath();
+        ctx.moveTo(pr.x - 54, pr.y - 78);
+        ctx.lineTo(pr.x - 30, pr.y - 110);
+        ctx.lineTo(pr.x, pr.y - 122);
+        ctx.lineTo(pr.x + 30, pr.y - 110);
+        ctx.lineTo(pr.x + 54, pr.y - 78);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(pr.x - 18, pr.y - 46, 36, 46);
+      } else if (pr.kind === 'windmill') {
+        // Molino de viento con aspas giratorias
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(pr.x - 26, pr.y);
+        ctx.lineTo(pr.x - 16, pr.y - 110);
+        ctx.lineTo(pr.x + 16, pr.y - 110);
+        ctx.lineTo(pr.x + 26, pr.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(pr.x - 20, pr.y - 110);
+        ctx.lineTo(pr.x, pr.y - 134);
+        ctx.lineTo(pr.x + 20, pr.y - 110);
+        ctx.closePath();
+        ctx.fill();
+        ctx.save();
+        ctx.translate(pr.x, pr.y - 102);
+        ctx.rotate(Date.now() / 650);
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 4;
+        for (let b = 0; b < 4; b++) {
+          ctx.rotate(Math.PI / 2);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, -48);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(254, 243, 199, 0.85)';
+          ctx.fillRect(2, -45, 11, 32);
+        }
+        ctx.restore();
+      } else if (pr.kind === 'plaza_fountain') {
+        // Fuente de agua en la plaza central
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(pr.x - 36, pr.y - 18, 72, 18);
+        ctx.fillRect(pr.x - 10, pr.y - 44, 20, 26);
+        const splash = Math.abs(Math.sin(Date.now() / 220)) * 12;
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(pr.x - 10, pr.y - 48 - splash, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pr.x + 10, pr.y - 48 - splash, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pr.kind === 'trough') {
+        // Bebedero / comedero de madera
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(pr.x - 24, pr.y - 16, 48, 16);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(pr.x - 20, pr.y - 16, 40, 5);
+      } else if (pr.kind === 'corral_fence') {
+        ctx.fillStyle = '#92400e';
+        const w = pr.w || 120;
+        ctx.fillRect(pr.x, pr.y - 26, w, 4);
+        ctx.fillRect(pr.x, pr.y - 14, w, 4);
+        for (let fx = pr.x; fx <= pr.x + w; fx += 30) {
+          ctx.fillRect(fx - 3, pr.y - 32, 6, 32);
+        }
+      } else if (pr.kind === 'garden_bed') {
+        // Huerta colorida con hortalizas
+        ctx.fillStyle = '#713f12';
+        ctx.fillRect(pr.x - 38, pr.y - 10, 76, 10);
+        for (let gx = pr.x - 28; gx <= pr.x + 28; gx += 18) {
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath();
+          ctx.arc(gx, pr.y - 14, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.arc(gx, pr.y - 11, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (pr.kind === 'pond_reeds') {
+        ctx.fillStyle = '#15803d';
+        for (let rx = -10; rx <= 10; rx += 8) {
+          ctx.fillRect(pr.x + rx, pr.y - 24, 3, 24);
+        }
+      } else if (pr.kind === 'mirror_ball') {
+        // Bola de espejos giratoria años 90
+        const r = pr.radius || 28;
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pr.x, 0);
+        ctx.lineTo(pr.x, pr.y - r);
+        ctx.stroke();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        const shimmer = Math.floor(Date.now() / 160);
+        for (let row = -r + 6; row < r - 4; row += 9) {
+          for (let col = -r + 6; col < r - 4; col += 9) {
+            if (col * col + row * row < r * r - 18) {
+              ctx.fillStyle = ((row + col + shimmer) % 3 === 0) ? '#ffffff' : ((shimmer % 2 === 0) ? '#38bdf8' : '#f472b6');
+              ctx.fillRect(pr.x + col, pr.y + row, 5, 5);
+            }
+          }
+        }
+      } else if (pr.kind === 'neon_sign') {
+        const pulse = 0.7 + Math.sin(Date.now() / 200) * 0.3;
+        ctx.strokeStyle = pr.color || '#f472b6';
+        ctx.globalAlpha = pulse;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(pr.x - 58, pr.y - 18, 116, 36);
+        ctx.fillStyle = pr.color || '#f472b6';
+        ctx.font = 'bold 14px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pr.text || 'DISCO 90s', pr.x, pr.y);
+      } else if (pr.kind === 'balloon_cluster') {
+        const colors = ['#ec4899', '#38bdf8', '#facc15', '#4ade80'];
+        const bob = Math.sin(Date.now() / 300 + pr.x) * 5;
+        colors.forEach((col, idx) => {
+          const bx = pr.x - 18 + idx * 12;
+          const by = pr.y - 68 + ((idx % 2) * 10) + bob;
+          ctx.strokeStyle = '#94a3b8';
+          ctx.beginPath();
+          ctx.moveTo(bx, by + 10);
+          ctx.lineTo(pr.x, pr.y - 15);
+          ctx.stroke();
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(bx, by, 9, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (pr.kind === 'light_bar') {
+        const cols = ['#ec4899', '#38bdf8', '#4ade80', '#facc15'];
+        const beat = Math.floor(Date.now() / 180);
+        for (let b = 0; b < 4; b++) {
+          const h = 22 + (((beat + b) % 4) * 14);
+          ctx.fillStyle = cols[b];
+          ctx.fillRect(pr.x - 24 + b * 14, pr.y - h, 10, h);
+        }
+      } else if (pr.kind === 'lounge_sofa') {
+        ctx.fillStyle = '#7e22ce';
+        ctx.beginPath();
+        ctx.roundRect(pr.x - 36, pr.y - 28, 72, 28, 6);
+        ctx.fill();
+        ctx.fillStyle = '#a855f7';
+        ctx.fillRect(pr.x - 32, pr.y - 14, 64, 14);
+      } else if (pr.kind === 'dj_booth') {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(pr.x - 48, pr.y - 46, 96, 46);
+        ctx.fillStyle = '#ec4899';
+        ctx.fillRect(pr.x - 48, pr.y - 46, 96, 6);
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(pr.x - 22, pr.y - 52, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pr.x + 22, pr.y - 52, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(pr.x - 22, pr.y - 52, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pr.x + 22, pr.y - 52, 3, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       ctx.restore();
@@ -2582,43 +3423,120 @@ class BityPlatformerGame {
       ctx.save();
       ctx.translate(sa.x, sa.y);
 
-      if (sa.type === 'dove' || sa.type === 'seagull_bg') {
+      if (sa.type === 'dove' || sa.type === 'seagull_bg' || sa.type === 'bird') {
         const flap = Math.sin(sa.wingPhase || 0) * 9;
         if (sa.dir < 0) ctx.scale(-1, 1);
-        ctx.fillStyle = sa.type === 'dove' ? '#f8fafc' : '#e2e8f0';
+        ctx.fillStyle = sa.type === 'bird' ? (sa.color || '#38bdf8') : (sa.type === 'dove' ? '#f8fafc' : '#e2e8f0');
         ctx.beginPath();
-        ctx.ellipse(0, 0, 12, 6, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 11, 5.5, 0, 0, Math.PI * 2);
         ctx.fill();
-        // Alas batiendo
-        ctx.strokeStyle = sa.type === 'dove' ? '#e2e8f0' : '#94a3b8';
+        ctx.strokeStyle = sa.type === 'bird' ? '#ffffff' : (sa.type === 'dove' ? '#e2e8f0' : '#94a3b8');
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(-2, -1);
-        ctx.quadraticCurveTo(-8, -14 + flap, -16, -4 + flap);
+        ctx.quadraticCurveTo(-8, -14 + flap, -15, -4 + flap);
         ctx.moveTo(2, -1);
-        ctx.quadraticCurveTo(8, -14 + flap, 15, -4 + flap);
+        ctx.quadraticCurveTo(8, -14 + flap, 14, -4 + flap);
         ctx.stroke();
-        // Pico
         ctx.fillStyle = '#f59e0b';
-        ctx.fillRect(11, -2, 5, 3);
+        ctx.fillRect(10, -2, 5, 3);
+      } else if (sa.type === 'duck') {
+        if (sa.dir < 0) ctx.scale(-1, 1);
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 12, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(8, -6, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(13, -6, 6, 3);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(9, -8, 2, 2);
       } else if (sa.type === 'fish') {
         if (sa.dir < 0) ctx.scale(-1, 1);
         ctx.fillStyle = sa.color || '#f97316';
         ctx.beginPath();
         ctx.ellipse(0, 0, 11, 6, 0, 0, Math.PI * 2);
         ctx.fill();
-        // Cola del pez
         ctx.beginPath();
         ctx.moveTo(-9, 0);
         ctx.lineTo(-16, -6);
         ctx.lineTo(-16, 6);
         ctx.closePath();
         ctx.fill();
-        // Ojo
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(6, -1.5, 2, 0, Math.PI * 2);
         ctx.fill();
+      } else if (['dancer_bg_kid', 'dancer_bg_robot', 'dancer_bg_zombie'].includes(sa.type)) {
+        const ph = sa.phase || 0;
+        const hop = sa.danceStyle === 'hop' ? Math.abs(Math.sin(ph * 1.4)) * -8 : Math.sin(ph * 2) * 3;
+        const swayX = sa.danceStyle === 'sway' ? Math.sin(ph) * 8 : 0;
+        const armWave = Math.sin(ph * 2.2) * 8;
+        ctx.translate(swayX, hop);
+
+        if (sa.type === 'dancer_bg_kid') {
+          ctx.fillStyle = sa.color || '#ec4899';
+          ctx.fillRect(-9, 14, 18, 16);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(-8, 30, 6, 12);
+          ctx.fillRect(2, 30, 6, 12);
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.arc(0, 7, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = sa.color || '#ec4899';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(-9, 17);
+          ctx.lineTo(-16, 8 + armWave);
+          ctx.moveTo(9, 17);
+          ctx.lineTo(16, 8 - armWave);
+          ctx.stroke();
+        } else if (sa.type === 'dancer_bg_robot') {
+          const glow = Math.floor(ph) % 2 === 0 ? '#38bdf8' : '#facc15';
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(-11, 13, 22, 18);
+          ctx.fillStyle = glow;
+          ctx.fillRect(-5, 18, 10, 7);
+          ctx.fillRect(-9, 2, 18, 10);
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(-8, 31, 6, 12);
+          ctx.fillRect(2, 31, 6, 12);
+          ctx.strokeStyle = glow;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-11, 16);
+          ctx.lineTo(-18, 12 + armWave * 0.7);
+          ctx.moveTo(11, 16);
+          ctx.lineTo(18, 12 - armWave * 0.7);
+          ctx.stroke();
+        } else {
+          // Muerto viviente simpático caricaturesco bailando gracioso
+          ctx.fillStyle = '#7e22ce';
+          ctx.fillRect(-10, 14, 20, 16);
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(-8, 30, 6, 12);
+          ctx.fillRect(2, 30, 6, 12);
+          ctx.fillStyle = '#84cc16';
+          ctx.beginPath();
+          ctx.arc(0, 7, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-5, 4, 3.5, 3.5);
+          ctx.fillRect(1.5, 4, 3.5, 3.5);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-3, 10, 6, 2);
+          ctx.strokeStyle = '#84cc16';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(-10, 16);
+          ctx.lineTo(-18, 6 + armWave);
+          ctx.moveTo(10, 16);
+          ctx.lineTo(18, 6 - armWave);
+          ctx.stroke();
+        }
       }
 
       ctx.restore();
@@ -2669,6 +3587,34 @@ class BityPlatformerGame {
         ctx.fillRect(g.x, g.y, g.w, 18);
         ctx.fillStyle = '#fef3c7';
         ctx.fillRect(g.x, g.y, g.w, 4);
+      } else if (this.theme === 'village') {
+        // Camino de tierra rural y pradera verde
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(g.x, g.y, g.w, g.h);
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(g.x, g.y + 10, g.w, 12);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(g.x, g.y, g.w, 10);
+        ctx.fillStyle = '#86efac';
+        ctx.fillRect(g.x, g.y, g.w, 3);
+      } else if (this.theme === 'disco') {
+        // Pista de baile luminosa con cuadrados de colores años 90
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(g.x, g.y, g.w, g.h);
+        const tileColors = ['#3b82f6', '#a855f7', '#ec4899', '#22c55e', '#ef4444', '#facc15'];
+        const tick = Math.floor(Date.now() / 320);
+        const tileW = 40;
+        const startTx = Math.max(g.x, Math.floor((this.cameraX - tileW) / tileW) * tileW);
+        const endTx = Math.min(g.x + g.w, this.cameraX + this.viewWidth + tileW);
+        for (let tx = startTx; tx < endTx; tx += tileW) {
+          const w = Math.min(tileW - 2, g.x + g.w - tx);
+          if (w <= 0) continue;
+          const colorIdx = (Math.floor(tx / tileW) + tick) % tileColors.length;
+          ctx.fillStyle = tileColors[colorIdx];
+          ctx.fillRect(tx, g.y, w, 16);
+          ctx.fillStyle = 'rgba(255,255,255,0.4)';
+          ctx.fillRect(tx, g.y, w, 3);
+        }
       } else {
         // Suelo alienígena violeta con borde de neón magenta
         ctx.fillStyle = '#1e1b4b';
@@ -2689,11 +3635,13 @@ class BityPlatformerGame {
         ctx.fillStyle = this.theme === 'factory' ? '#b45309'
           : (this.theme === 'alien_planet' ? '#7e22ce'
           : (this.theme === 'forest' ? '#78350f'
-          : (this.theme === 'beach' ? '#b45309' : '#0284c7')));
+          : (this.theme === 'village' ? '#92400e'
+          : (this.theme === 'disco' ? '#a855f7'
+          : (this.theme === 'beach' ? '#b45309' : '#0284c7')))));
         ctx.fillRect(p.x, p.y, p.w, p.h);
 
         // Borde brillante pulsante
-        ctx.fillStyle = this.theme === 'forest' ? '#4ade80' : '#facc15';
+        ctx.fillStyle = this.theme === 'forest' ? '#4ade80' : (this.theme === 'disco' ? '#22d3ee' : '#facc15');
         ctx.fillRect(p.x, p.y, p.w, 4);
 
         // Flechas indicadoras de movimiento
@@ -2721,6 +3669,54 @@ class BityPlatformerGame {
           ctx.fill();
           ctx.fillStyle = p.subtype === 'beach_rock' ? '#a8a29e' : '#94a3b8';
           ctx.fillRect(p.x + 6, p.y + 3, p.w - 14, 5);
+        } else if (p.subtype === 'crate' || p.subtype === 'fence' || p.subtype === 'tools') {
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(p.x + 2, p.y + 2, p.w - 4, p.h - 4);
+        } else if (p.subtype === 'haybale') {
+          ctx.fillStyle = '#eab308';
+          ctx.beginPath();
+          ctx.roundRect(p.x, p.y, p.w, p.h, 6);
+          ctx.fill();
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(p.x + 10, p.y, 4, p.h);
+          ctx.fillRect(p.x + p.w - 14, p.y, 4, p.h);
+        } else if (p.subtype === 'cart') {
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(p.x + 2, p.y, p.w - 4, p.h - 10);
+          ctx.fillStyle = '#451a03';
+          ctx.beginPath();
+          ctx.arc(p.x + 10, p.y + p.h - 7, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(p.x + p.w - 10, p.y + p.h - 7, 7, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.subtype === 'speaker') {
+          const pulse = Math.sin(Date.now() / 110) * 2;
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.roundRect(p.x, p.y, p.w, p.h, 6);
+          ctx.fill();
+          ctx.strokeStyle = '#ec4899';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(p.x + p.w / 2, p.y + p.h * 0.62, 11 + pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(p.x + p.w / 2, p.y + p.h * 0.25, 5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (['disco_column', 'dj_deck', 'disco_cable', 'bar_counter', 'lounge_table'].includes(p.subtype)) {
+          ctx.fillStyle = '#312e81';
+          ctx.beginPath();
+          ctx.roundRect(p.x, p.y, p.w, p.h, 5);
+          ctx.fill();
+          ctx.fillStyle = p.subtype === 'disco_cable' ? '#facc15' : '#22d3ee';
+          ctx.fillRect(p.x, p.y, p.w, 4);
         } else {
           // Bloque sólido estilo Lego tech
           ctx.fillStyle = '#0284c7';
@@ -2737,11 +3733,15 @@ class BityPlatformerGame {
         const baseCol = this.theme === 'factory' ? '#44403c'
           : (this.theme === 'alien_planet' ? '#3b0764'
           : (this.theme === 'forest' ? '#713f12'
-          : (this.theme === 'beach' ? '#92400e' : '#0f172a')));
+          : (this.theme === 'village' ? '#854d0e'
+          : (this.theme === 'disco' ? '#1e1b4b'
+          : (this.theme === 'beach' ? '#92400e' : '#0f172a')))));
         const rimCol = this.theme === 'factory' ? '#f59e0b'
           : (this.theme === 'alien_planet' ? '#c084fc'
           : (this.theme === 'forest' ? '#22c55e'
-          : (this.theme === 'beach' ? '#fde68a' : '#38bdf8')));
+          : (this.theme === 'village' ? '#fde047'
+          : (this.theme === 'disco' ? '#f472b6'
+          : (this.theme === 'beach' ? '#fde68a' : '#38bdf8')))));
         ctx.fillStyle = baseCol;
         ctx.fillRect(p.x, p.y, p.w, p.h);
         ctx.fillStyle = rimCol;
@@ -2984,6 +3984,39 @@ class BityPlatformerGame {
       ctx.font = 'bold 12px Fredoka, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(this.isGradeOne ? 'FARO META' : 'Faro Meta', g.x + g.w / 2, g.y - 2);
+
+    } else if (g.type === 'village_plaza_goal') {
+      // Arco festivo de meta del Pueblo de los Animales
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(g.x + 6, g.y + 22, 12, g.h - 22);
+      ctx.fillRect(g.x + g.w - 18, g.y + 22, 12, g.h - 22);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.roundRect(g.x, g.y + 8, g.w, 26, 6);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 11px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(this.isGradeOne ? 'META PUEBLO' : 'Meta Pueblo', g.x + g.w / 2, g.y + 25);
+      ctx.font = '24px sans-serif';
+      ctx.fillText('🐮🐴', g.x + g.w / 2, g.y + 80);
+
+    } else if (g.type === 'disco_stage') {
+      // Escenario principal luminoso de la Discoteca 90s
+      ctx.fillStyle = '#1e1b4b';
+      ctx.fillRect(g.x, g.y + 18, g.w, g.h - 18);
+      const glowHue = (Math.floor(Date.now() / 220) % 2 === 0) ? '#ec4899' : '#22d3ee';
+      ctx.strokeStyle = glowHue;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(g.x + 2, g.y + 20, g.w - 4, g.h - 22);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(g.x + 12, g.y + 38, g.w - 24, g.h - 46);
+      ctx.fillStyle = '#facc15';
+      ctx.font = 'bold 11px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(this.isGradeOne ? 'ESCENARIO 90s' : 'Escenario Meta', g.x + g.w / 2, g.y + 10);
+      ctx.font = '28px sans-serif';
+      ctx.fillText('💿🎶', g.x + g.w / 2, g.y + 92);
 
     } else {
       // Plataforma con bandera (Nivel 1)
@@ -3271,6 +4304,212 @@ class BityPlatformerGame {
         ctx.fillRect(7, -1, 2.5, 2.5);
 
         ctx.restore();
+
+      } else if (en.type === 'horse') {
+        ctx.save();
+        ctx.translate(en.x, en.y);
+        if (en.facing === 'left') { ctx.scale(-1, 1); ctx.translate(-en.w, 0); }
+        const step = (en.pauseTimer && en.pauseTimer > 0) ? 0 : Math.sin(en.stepPhase || 0) * 5;
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(8 + step, 32, 6, 14);
+        ctx.fillRect(16 - step, 32, 6, 14);
+        ctx.fillRect(34 + step, 32, 6, 14);
+        ctx.fillRect(42 - step, 32, 6, 14);
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath();
+        ctx.roundRect(6, 16, 40, 18, 6);
+        ctx.fill();
+        ctx.fillRect(38, 4, 14, 18);
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(0, 18, 6, 14); // Cola
+        ctx.fillRect(34, 4, 6, 12); // Crin
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(46, 8, 3, 3);
+        ctx.restore();
+
+      } else if (en.type === 'cow') {
+        ctx.save();
+        ctx.translate(en.x, en.y);
+        if (en.facing === 'left') { ctx.scale(-1, 1); ctx.translate(-en.w, 0); }
+        const step = (en.pauseTimer && en.pauseTimer > 0) ? 0 : Math.sin(en.stepPhase || 0) * 3;
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(8 + step, 30, 6, 12);
+        ctx.fillRect(38 - step, 30, 6, 12);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(4, 12, 40, 20, 7);
+        ctx.fill();
+        // Manchas negras
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(16, 20, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(31, 24, 5, 0, Math.PI * 2);
+        ctx.fill();
+        // Cabeza y hocico rosado
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(38, 10, 14, 14, 4);
+        ctx.fill();
+        ctx.fillStyle = '#fbcfe8';
+        ctx.fillRect(44, 18, 10, 7);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(45, 13, 2.5, 2.5);
+        ctx.restore();
+
+      } else if (en.type === 'sheep') {
+        ctx.save();
+        ctx.translate(en.x, en.y);
+        if (en.facing === 'left') { ctx.scale(-1, 1); ctx.translate(-en.w, 0); }
+        const step = (en.pauseTimer && en.pauseTimer > 0) ? 0 : Math.sin(en.stepPhase || 0) * 3;
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(10 + step, 24, 4, 10);
+        ctx.fillRect(28 - step, 24, 4, 10);
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(14, 17, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(24, 15, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(31, 18, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.roundRect(33, 12, 11, 11, 4);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(39, 15, 2.5, 2.5);
+        ctx.restore();
+
+      } else if (en.type === 'chicken') {
+        ctx.save();
+        ctx.translate(en.x, en.y);
+        if (en.facing === 'left') { ctx.scale(-1, 1); ctx.translate(-en.w, 0); }
+        const step = Math.sin(en.stepPhase || 0) * 3;
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(11 + step, 20, 3, 6);
+        ctx.fillRect(18 - step, 20, 3, 6);
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath();
+        ctx.ellipse(15, 14, 11, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(23, 8, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(21, 1, 5, 3);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(28, 7, 5, 3);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(24, 6, 2, 2);
+        ctx.restore();
+
+      } else if (en.type === 'dog') {
+        ctx.save();
+        ctx.translate(en.x, en.y);
+        if (en.facing === 'left') { ctx.scale(-1, 1); ctx.translate(-en.w, 0); }
+        const step = (en.pauseTimer && en.pauseTimer > 0) ? 0 : Math.sin(en.stepPhase || 0) * 4;
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(8 + step, 24, 5, 10);
+        ctx.fillRect(28 - step, 24, 5, 10);
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.roundRect(6, 13, 28, 13, 5);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.roundRect(28, 7, 13, 12, 4);
+        ctx.fill();
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(29, 9, 4, 8);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(39, 12, 3, 3);
+        ctx.restore();
+
+      } else if (en.type === 'dancer_kid' || en.type === 'dancer_robot' || en.type === 'dancer_zombie') {
+        // Obstáculos bailarines móviles en la discoteca años 90
+        ctx.save();
+        ctx.translate(en.x + en.w / 2, en.y);
+        if (en.facing === 'left') ctx.scale(-1, 1);
+        const ph = en.dancePhase || 0;
+        const bounce = Math.abs(Math.sin(ph)) * -5;
+        const armY = Math.sin(ph * 1.8) * 7;
+        ctx.translate(0, bounce);
+
+        if (en.type === 'dancer_robot') {
+          const led = Math.floor(ph) % 2 === 0 ? '#22d3ee' : '#ec4899';
+          ctx.fillStyle = '#475569';
+          ctx.beginPath();
+          ctx.roundRect(-14, 14, 28, 20, 4);
+          ctx.fill();
+          ctx.fillStyle = led;
+          ctx.fillRect(-7, 19, 14, 8);
+          ctx.fillRect(-10, 2, 20, 11);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(-10, 34, 7, 10);
+          ctx.fillRect(3, 34, 7, 10);
+          ctx.strokeStyle = led;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(-14, 18);
+          ctx.lineTo(-20, 12 + armY);
+          ctx.moveTo(14, 18);
+          ctx.lineTo(20, 12 - armY);
+          ctx.stroke();
+        } else if (en.type === 'dancer_zombie') {
+          // Muerto viviente simpático caricaturesco (obstacle dancer, cero sangre)
+          ctx.fillStyle = '#9333ea';
+          ctx.beginPath();
+          ctx.roundRect(-12, 14, 24, 18, 4);
+          ctx.fill();
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(-9, 32, 6, 10);
+          ctx.fillRect(3, 32, 6, 10);
+          ctx.fillStyle = '#84cc16';
+          ctx.beginPath();
+          ctx.arc(0, 8, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-5, 5, 4, 4);
+          ctx.fillRect(2, 5, 4, 4);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-4, 11, 8, 2.5);
+          ctx.strokeStyle = '#84cc16';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(-12, 17);
+          ctx.lineTo(-20, 10 + armY);
+          ctx.moveTo(12, 17);
+          ctx.lineTo(20, 10 - armY);
+          ctx.stroke();
+        } else {
+          // Chico/chica con ropa noventera bailando
+          ctx.fillStyle = en.shirtColor || '#ec4899';
+          ctx.beginPath();
+          ctx.roundRect(-11, 14, 22, 18, 4);
+          ctx.fill();
+          ctx.fillStyle = '#3b82f6';
+          ctx.fillRect(-10, 32, 7, 10);
+          ctx.fillRect(3, 32, 7, 10);
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.arc(0, 7, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(2, 5, 6, 3);
+          ctx.strokeStyle = en.shirtColor || '#ec4899';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(-11, 17);
+          ctx.lineTo(-18, 8 + armY);
+          ctx.moveTo(11, 17);
+          ctx.lineTo(18, 8 - armY);
+          ctx.stroke();
+        }
+
+        ctx.restore();
       }
     }
   }
@@ -3278,9 +4517,13 @@ class BityPlatformerGame {
   renderBity(ctx) {
     if (this.isTakingOff) return; // Si Bity abordó la nave, se muestra dentro de ella
     const p = this.player;
+    const isDisco = this.theme === 'disco';
+    const isDancing = isDisco && (this.bityDanceTimer > 0 || (this.isStarted && this.discoMusicEnabled && !this.keys.left && !this.keys.right && p.grounded));
 
     ctx.save();
-    ctx.translate(p.x, p.y);
+    const danceBounceY = isDancing ? Math.abs(Math.sin(Date.now() / 160)) * -4 : 0;
+    const danceLean = isDancing ? Math.sin(Date.now() / 190) * 2.5 : 0;
+    ctx.translate(p.x + danceLean, p.y + danceBounceY);
 
     if (p.invulnerable > 0 && Math.floor(Date.now() / 70) % 2 === 0) {
       ctx.globalAlpha = 0.35;
@@ -3299,17 +4542,20 @@ class BityPlatformerGame {
       ctx.fill();
     }
 
-    // 1. Antena
+    const headBob = p.grounded && (this.keys.left || this.keys.right)
+      ? Math.sin(p.walkFrame * 2) * 1.5
+      : (isDancing ? Math.sin(Date.now() / 140) * 1.8 : 0);
+
+    // 1. Antena (conservando la identidad original)
     ctx.fillStyle = '#94a3b8';
     ctx.fillRect(15, 0, 4, 8);
     const glow = Math.sin(Date.now() / 150) * 0.3 + 0.7;
-    ctx.fillStyle = `rgba(250, 204, 21, ${glow})`;
+    ctx.fillStyle = isDisco ? '#ec4899' : `rgba(250, 204, 21, ${glow})`;
     ctx.beginPath();
     ctx.arc(17, 2, 4, 0, Math.PI * 2);
     ctx.fill();
 
-    // 2. Cabeza robótica (con balanceo al caminar, identidad original intacta)
-    const headBob = p.grounded && (this.keys.left || this.keys.right) ? Math.sin(p.walkFrame * 2) * 1.5 : 0;
+    // 2. Cabeza robótica (identidad y proporciones originales intactas)
     ctx.fillStyle = '#0284c7';
     ctx.beginPath();
     ctx.roundRect(4, 8 + headBob, 26, 18, 6);
@@ -3327,77 +4573,132 @@ class BityPlatformerGame {
     ctx.fillRect(11, eyeY, 4, 5);
     ctx.fillRect(19, eyeY, 4, 5);
 
-    // Gorro rojo de Papá Noel con borde blanco y pompón sobre la cabeza
-    ctx.fillStyle = '#d42426';
-    ctx.beginPath();
-    ctx.moveTo(4, 9 + headBob);
-    ctx.lineTo(30, 9 + headBob);
-    ctx.lineTo(10, -2 + headBob);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(3, 7 + headBob, 28, 3.5);
-    ctx.beginPath();
-    ctx.arc(9, -2 + headBob, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 3. Torso con detalles navideños
-    ctx.fillStyle = '#e2e8f0';
-    ctx.beginPath();
-    ctx.roundRect(5, 26, 24, 13, 4);
-    ctx.fill();
-
-    // Núcleo energético central con marco verde y dorado
-    ctx.fillStyle = '#165b33';
-    ctx.fillRect(13, 29, 8, 7);
-    ctx.fillStyle = '#ffd700';
-    ctx.fillRect(15, 30, 4, 5);
-
-    // Bufanda navideña roja, verde y dorada en el cuello
-    ctx.fillStyle = '#d42426';
-    ctx.fillRect(4, 24 + headBob * 0.5, 26, 4);
-    ctx.fillStyle = '#165b33';
-    ctx.fillRect(10, 24 + headBob * 0.5, 4, 4);
-    ctx.fillStyle = '#ffd700';
-    ctx.fillRect(18, 24 + headBob * 0.5, 4, 4);
-    ctx.fillStyle = '#d42426';
-    ctx.fillRect(22, 27 + headBob * 0.5, 4, 7);
-    ctx.fillStyle = '#ffd700';
-    ctx.fillRect(22, 32 + headBob * 0.5, 4, 1.5);
-
-    // 4. Piernas / Orugas y llamas propulsoras en salto
-    if (!p.grounded && p.vy < 0) {
-      // Salto ascendente: propulsores activados bajo las orugas
-      const flameH = 9 + Math.random() * 6;
-      ctx.fillStyle = '#f97316';
+    if (isDisco) {
+      // Estética años 90: peinado voluminoso retro con mechones bien visibles + anteojos de neón
+      ctx.fillStyle = '#1e1b4b';
       ctx.beginPath();
-      ctx.moveTo(8, 44);
-      ctx.lineTo(17, 44 + flameH);
-      ctx.lineTo(26, 44);
+      ctx.moveTo(2, 11 + headBob);
+      ctx.lineTo(5, -2 + headBob);
+      ctx.lineTo(11, 3 + headBob);
+      ctx.lineTo(15, -5 + headBob);
+      ctx.lineTo(20, 2 + headBob);
+      ctx.lineTo(26, -3 + headBob);
+      ctx.lineTo(32, 9 + headBob);
+      ctx.closePath();
       ctx.fill();
+      ctx.fillStyle = '#6366f1';
+      ctx.fillRect(7, 3 + headBob, 20, 4);
 
-      ctx.fillStyle = '#facc15';
+      // Anteojos retro de colores (fucsia/amarillo) sobre el visor
+      ctx.strokeStyle = '#ec4899';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(8.5, eyeY - 1, 7, 7);
+      ctx.strokeRect(18.5, eyeY - 1, 7, 7);
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.32)';
+      ctx.fillRect(9, eyeY - 0.5, 6, 6);
+      ctx.fillRect(19, eyeY - 0.5, 6, 6);
+
+      // Campera amplia y colorida estilo hip-hop 90s (turquesa, violeta y rosa)
+      ctx.fillStyle = '#06b6d4';
       ctx.beginPath();
-      ctx.moveTo(11, 44);
-      ctx.lineTo(17, 44 + flameH * 0.6);
-      ctx.lineTo(23, 44);
+      ctx.roundRect(2, 25, 30, 14, 5);
       ctx.fill();
+      ctx.fillStyle = '#9333ea';
+      ctx.fillRect(2, 25, 11, 14);
+      ctx.fillStyle = '#ec4899';
+      ctx.fillRect(21, 25, 11, 14);
+      // Cierre y cadena dorada hip-hop
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(11, 25);
+      ctx.lineTo(17, 32);
+      ctx.lineTo(23, 25);
+      ctx.stroke();
 
-      // Orugas plegadas
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(8, 39, 6, 5);
-      ctx.fillRect(20, 39, 6, 5);
-    } else if (!p.grounded && p.vy >= 0) {
-      // Caída: postura amortiguada
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(7, 39, 6, 7);
-      ctx.fillRect(21, 39, 6, 7);
+      // Pantalones anchos morados + zapatillas grandes llamativas
+      const danceStep = isDancing ? Math.sin(Date.now() / 120) * 3.5 : (!p.grounded ? 0 : Math.sin(p.walkFrame) * 4);
+      ctx.fillStyle = '#4c1d95';
+      ctx.fillRect(5, 38, 10, 6);
+      ctx.fillRect(19, 38, 10, 6);
+      // Zapatillas grandes blancas/rojas/amarillas
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(3, 42 + Math.min(2, danceStep), 12, 5);
+      ctx.fillRect(19, 42 - Math.min(2, danceStep), 12, 5);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(3, 44 + Math.min(2, danceStep), 12, 2);
+      ctx.fillRect(19, 44 - Math.min(2, danceStep), 12, 2);
+
     } else {
-      // Caminata / parada sobre suelo
-      const legSwing = Math.sin(p.walkFrame) * 4;
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(8, 39, 6, 7 + legSwing);
-      ctx.fillRect(20, 39, 6, 7 - legSwing);
+      // Vestimenta original navideña para los demás niveles
+      // Gorro rojo de Papá Noel con borde blanco y pompón sobre la cabeza
+      ctx.fillStyle = '#d42426';
+      ctx.beginPath();
+      ctx.moveTo(4, 9 + headBob);
+      ctx.lineTo(30, 9 + headBob);
+      ctx.lineTo(10, -2 + headBob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(3, 7 + headBob, 28, 3.5);
+      ctx.beginPath();
+      ctx.arc(9, -2 + headBob, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3. Torso con detalles navideños
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.roundRect(5, 26, 24, 13, 4);
+      ctx.fill();
+
+      // Núcleo energético central con marco verde y dorado
+      ctx.fillStyle = '#165b33';
+      ctx.fillRect(13, 29, 8, 7);
+      ctx.fillStyle = '#ffd700';
+      ctx.fillRect(15, 30, 4, 5);
+
+      // Bufanda navideña roja, verde y dorada en el cuello
+      ctx.fillStyle = '#d42426';
+      ctx.fillRect(4, 24 + headBob * 0.5, 26, 4);
+      ctx.fillStyle = '#165b33';
+      ctx.fillRect(10, 24 + headBob * 0.5, 4, 4);
+      ctx.fillStyle = '#ffd700';
+      ctx.fillRect(18, 24 + headBob * 0.5, 4, 4);
+      ctx.fillStyle = '#d42426';
+      ctx.fillRect(22, 27 + headBob * 0.5, 4, 7);
+      ctx.fillStyle = '#ffd700';
+      ctx.fillRect(22, 32 + headBob * 0.5, 4, 1.5);
+
+      // 4. Piernas / Orugas y llamas propulsoras en salto
+      if (!p.grounded && p.vy < 0) {
+        const flameH = 9 + Math.random() * 6;
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(8, 44);
+        ctx.lineTo(17, 44 + flameH);
+        ctx.lineTo(26, 44);
+        ctx.fill();
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(11, 44);
+        ctx.lineTo(17, 44 + flameH * 0.6);
+        ctx.lineTo(23, 44);
+        ctx.fill();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(8, 39, 6, 5);
+        ctx.fillRect(20, 39, 6, 5);
+      } else if (!p.grounded && p.vy >= 0) {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(7, 39, 6, 7);
+        ctx.fillRect(21, 39, 6, 7);
+      } else {
+        const legSwing = Math.sin(p.walkFrame) * 4;
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(8, 39, 6, 7 + legSwing);
+        ctx.fillRect(20, 39, 6, 7 - legSwing);
+      }
     }
 
     ctx.restore();
@@ -3474,10 +4775,22 @@ class BityPlatformerGame {
         <span class="step-dot ${this.currentLevelIndex === 3 ? 'active' : (this.completedLevels.includes(3) ? 'done' : (this.unlockedLevel >= 3 ? 'unlocked' : 'locked'))}">3</span>
         <span class="step-dot ${this.currentLevelIndex === 4 ? 'active' : (this.completedLevels.includes(4) ? 'done' : 'unlocked')}" title="El Bosque Misterioso">4</span>
         <span class="step-dot ${this.currentLevelIndex === 5 ? 'active' : (this.completedLevels.includes(5) ? 'done' : 'unlocked')}" title="Aventura en la Playa">5</span>
+        <span class="step-dot ${this.currentLevelIndex === 6 ? 'active' : (this.completedLevels.includes(6) ? 'done' : 'unlocked')}" title="El Pueblo de los Animales">6</span>
+        <span class="step-dot ${this.currentLevelIndex === 7 ? 'active' : (this.completedLevels.includes(7) ? 'done' : 'unlocked')}" title="La Discoteca de Bity">7</span>
       `;
     }
 
     // Badges de coleccionables
+    if (this.currentLevelIndex >= 6) {
+      for (const c of this.collectibles) {
+        const badge = document.getElementById(`badge-${c.id}`);
+        if (badge) {
+          badge.className = this.correctCollectibleIds.has(c.id) ? 'plat-badge-done' : 'plat-badge-pending';
+        }
+      }
+      return;
+    }
+
     const bFlower = document.getElementById('badge-obj-flower');
     const bMushroom = document.getElementById('badge-obj-mushroom');
     const bAlgo = document.getElementById('badge-obj-algo');
@@ -3551,20 +4864,27 @@ class BityPlatformerGame {
       levelGoalDesc = this.isGradeOne
         ? '¡EXPLORÁ EL BOSQUE MISTERIOSO! ESQUIVÁ LOBOS Y MURCIÉLAGOS, Y TOCÁ LOS HONGOS ESPECIALES PARA RESPONDER SOBRE REPETICIONES EN 60 SEGUNDOS.'
         : '¡Adentrate en el Bosque Misterioso! Esquivá los animales del bosque y tocá los hongos especiales para resolver desafíos de REPETICIONES antes de los 60 segundos.';
-    } else {
+    } else if (this.currentLevelIndex === 5) {
       levelGoalDesc = this.isGradeOne
         ? '¡AVENTURA EN LA PLAYA! CUIDADO CON LOS CANGREJOS, TORTUGAS Y GAVIOTAS. TOCÁ LAS ESTRELLAS Y CARACOLAS PARA RESPONDER SOBRE REPETICIONES.'
         : '¡Disfrutá la Aventura en la Playa! Saltá entre islas y muelles esquivando animales costeros, y resolvé desafíos de REPETICIONES con 60 segundos de tiempo.';
+    } else if (this.currentLevelIndex === 6) {
+      levelGoalDesc = this.isGradeOne
+        ? '¡BIENVENIDO AL PUEBLO DE LOS ANIMALES! RECORRÉ LOS 7 SECTORES CON CABALLOS, VACAS, OVEJAS, GALLINAS Y PATOS, Y RESOLVÉ LOS RETOS DE REPETICIONES.'
+        : '¡Explorá el extenso Pueblo de los Animales! Atravesá establos, plaza, molino y estanque esquivando animales y obstáculos para responder retos de código e imágenes sobre REPETICIONES.';
+    } else {
+      levelGoalDesc = this.isGradeOne
+        ? '¡A BAILAR EN LA DISCOTECA DE BITY! LUCES DE NEÓN, MÚSICA DE LOS 90 Y DESAFÍOS DE REPETICIONES HASTA EL ESCENARIO PRINCIPAL.'
+        : '¡Bienvenido a la Discoteca de Bity de los años 90! Con tu look retro y música disco, superá las pistas luminosas y bailarines resolviendo preguntas e imágenes de REPETICIONES.';
     }
 
-    const briefingHeroIcon = this.currentLevelIndex === 5 ? '🏖️'
-      : (this.currentLevelIndex === 4 ? '🌲'
-      : (this.currentLevelIndex === 3 ? '🚀'
-      : (this.currentLevelIndex === 2 ? '🏭' : '🌿')));
+    const briefingHeroVisual = this.currentLevelIndex === 7
+      ? `${this.getBity90sAvatarSvg('happy')} 🎶`
+      : `${this.currentLevelIndex === 6 ? '🐮🐴' : (this.currentLevelIndex === 5 ? '🏖️' : (this.currentLevelIndex === 4 ? '🌲' : (this.currentLevelIndex === 3 ? '🚀' : (this.currentLevelIndex === 2 ? '🏭' : '🌿'))))} 🤖`;
 
     const html = `
       <div class="plat-briefing-card">
-        <div class="plat-briefing-icon">${briefingHeroIcon} 🤖</div>
+        <div class="plat-briefing-icon" style="display:flex;align-items:center;justify-content:center;gap:12px;">${briefingHeroVisual}</div>
         <h2 class="plat-modal-title">${title}</h2>
         <p class="plat-briefing-desc">${levelGoalDesc}</p>
 
@@ -3587,7 +4907,7 @@ class BityPlatformerGame {
             <span class="plat-rule-icon">🎯</span>
             <div>
               <strong>${this.currentLevelIndex >= 4 ? (this.isGradeOne ? 'REPETICIONES (60S)' : 'Repeticiones (60s)') : (this.isGradeOne ? 'PREGUNTAS VARIADAS' : 'Preguntas Dinámicas')}</strong>
-              <p>${this.currentLevelIndex >= 4 ? (this.isGradeOne ? 'CADA OBJETO ESPECIAL DA 60 SEGUNDOS PARA RESPONDER.' : 'Cada desafío especial tiene un reloj de 60 segundos.') : (this.isGradeOne ? 'RECOGÉ OBJETOS PARA RESPONDER EJERCICIOS.' : 'Banco aleatorio de preguntas según tu grado.')}</p>
+              <p>${this.currentLevelIndex >= 6 ? (this.isGradeOne ? 'CÓDIGOS E IMÁGENES ADAPTADAS A TU GRADO.' : 'Retos de código y selección de imágenes adaptados a tu grado.') : (this.currentLevelIndex >= 4 ? (this.isGradeOne ? 'CADA OBJETO ESPECIAL DA 60 SEGUNDOS PARA RESPONDER.' : 'Cada desafío especial tiene un reloj de 60 segundos.') : (this.isGradeOne ? 'RECOGÉ OBJETOS PARA RESPONDER EJERCICIOS.' : 'Banco aleatorio de preguntas según tu grado.'))}</p>
             </div>
           </div>
         </div>
@@ -3615,6 +4935,12 @@ class BityPlatformerGame {
         this.startGlobalTimer();
         if (this.currentLevelIndex === 3 && this.soundEnabled) {
           this.startStormAmbience();
+        }
+        if (this.currentLevelIndex === 7) {
+          this.bityDanceTimer = 2.0;
+          if (this.soundEnabled && this.discoMusicEnabled) {
+            this.startDiscoMusic();
+          }
         }
       };
     }
@@ -3664,7 +4990,7 @@ class BityPlatformerGame {
         icon: '🌲',
         illustration: '🌲🐺🦇🍄',
         themeClass: 'theme-forest',
-        desc: this.isGradeOne ? 'HONGOS MÁGICOS, LOBOS, MURCIÉLAGOS Y REPETICIONES (60S)' : 'Senderos arbolados, animales animados y hongos con retos de Repeticiones'
+        desc: this.isGradeOne ? 'HONGOS, LOBOS, MURCIÉLAGOS Y REPETICIONES' : 'Senderos arbolados, animales animados y hongos con retos de Repeticiones'
       },
       {
         num: 5,
@@ -3672,7 +4998,23 @@ class BityPlatformerGame {
         icon: '🏖️',
         illustration: '🌴🦀🐢🐚',
         themeClass: 'theme-beach',
-        desc: this.isGradeOne ? 'MAR CON OLAS, CANGREJOS, TORTUGAS Y REPETICIONES (60S)' : 'Islas soleadas, cangrejos, tortugas, gaviotas y desafíos de Repeticiones'
+        desc: this.isGradeOne ? 'OLAS, CANGREJOS, TORTUGAS Y REPETICIONES' : 'Islas soleadas, cangrejos, tortugas, gaviotas y desafíos de Repeticiones'
+      },
+      {
+        num: 6,
+        name: this.isGradeOne ? 'EL PUEBLO DE LOS ANIMALES' : 'El Pueblo de los Animales',
+        icon: '🐮',
+        illustration: '🏡🐴🐮🐑',
+        themeClass: 'theme-village',
+        desc: this.isGradeOne ? 'GRANJA LARGA, MOLINO, ESTANQUE E IMÁGENES' : '7 sectores rurales, animales en movimiento, selección de imágenes y Repeticiones'
+      },
+      {
+        num: 7,
+        name: this.isGradeOne ? 'LA DISCOTECA DE BITY' : 'La Discoteca de Bity',
+        icon: '🕺',
+        illustration: '💿🎶🎧✨',
+        themeClass: 'theme-disco',
+        desc: this.isGradeOne ? 'AÑOS 90, MÚSICA, LUCES, BAILARINES E IMÁGENES' : 'Discoteca retro años 90, Bity hip-hop, música disco, bailarines e imágenes'
       }
     ];
 
@@ -3704,15 +5046,15 @@ class BityPlatformerGame {
     }
 
     const html = `
-      <div class="plat-levels-modal-card">
+      <div class="plat-levels-modal-card plat-levels-7-grid-wrap">
         <h2 class="plat-modal-title">${modalTitle}</h2>
-        <p class="plat-briefing-desc">${this.isGradeOne ? 'ELEGÍ UN ESCENARIO PARA JUGAR CON BITY:' : 'Elegí un escenario para explorar con Bity (Bosque y Playa disponibles desde el inicio):'}</p>
+        <p class="plat-briefing-desc">${this.isGradeOne ? 'ELEGÍ UN ESCENARIO PARA JUGAR CON BITY:' : 'Elegí un escenario para explorar con Bity:'}</p>
 
-        <div class="plat-lvl-grid">
+        <div class="plat-lvl-grid plat-lvl-grid-7">
           ${cardsHtml}
         </div>
 
-        <button type="button" class="btn-plat-replay" id="btn-close-levels-modal" style="margin-top:16px;">
+        <button type="button" class="btn-plat-replay" id="btn-close-levels-modal" style="margin-top:12px;">
           ⬅️ ${this.isGradeOne ? 'VOLVER A LA PARTIDA' : 'Volver a la partida'}
         </button>
       </div>
@@ -3745,6 +5087,7 @@ class BityPlatformerGame {
 
   switchLevel(levelNum) {
     this.stopStormAmbience();
+    this.stopDiscoMusic();
     this.stopGlobalTimer();
     this.stopMathTimer();
     this.isTakingOff = false;
@@ -3754,6 +5097,32 @@ class BityPlatformerGame {
     this.mount();
     this.updateHud();
     this.showBriefingModal();
+  }
+
+  getBity90sAvatarSvg(mood = 'happy') {
+    const blush = mood === 'sad' ? '#ef4444' : '#38bdf8';
+    return `
+      <svg viewBox="0 0 64 64" width="58" height="58" class="bity-90s-portrait" xmlns="http://www.w3.org/2000/svg">
+        <!-- Peinado voluminoso años 90 con mechones -->
+        <path d="M12 22 L15 5 L24 12 L32 3 L40 12 L49 6 L52 22 Z" fill="#1e1b4b"/>
+        <rect x="16" y="13" width="32" height="6" rx="2" fill="#6366f1"/>
+        <!-- Cabeza robótica Bity original -->
+        <rect x="14" y="18" width="36" height="24" rx="8" fill="#0284c7"/>
+        <rect x="18" y="22" width="28" height="14" rx="4" fill="#0f172a"/>
+        <!-- Ojos LED -->
+        <rect x="23" y="25" width="5" height="6" rx="1" fill="${blush}"/>
+        <rect x="36" y="25" width="5" height="6" rx="1" fill="${blush}"/>
+        <!-- Anteojos retro de colores -->
+        <rect x="20" y="23" width="10" height="9" rx="2" fill="rgba(250,204,21,0.28)" stroke="#ec4899" stroke-width="2.2"/>
+        <rect x="34" y="23" width="10" height="9" rx="2" fill="rgba(250,204,21,0.28)" stroke="#ec4899" stroke-width="2.2"/>
+        <line x1="30" y1="27" x2="34" y2="27" stroke="#ec4899" stroke-width="2"/>
+        <!-- Campera colorida hip-hop 90s y cadena dorada -->
+        <rect x="12" y="42" width="40" height="18" rx="6" fill="#06b6d4"/>
+        <rect x="12" y="42" width="13" height="18" rx="4" fill="#9333ea"/>
+        <rect x="39" y="42" width="13" height="18" rx="4" fill="#ec4899"/>
+        <polyline points="23,42 32,51 41,42" fill="none" stroke="#facc15" stroke-width="2.8" stroke-linecap="round"/>
+      </svg>
+    `;
   }
 
   showStandardQuestionModal(questionObj, item) {
@@ -3775,7 +5144,7 @@ class BityPlatformerGame {
       ? item.icon
       : (q.category === 'algoritmos' ? '🧩' : (q.category === 'programacion' ? '🍄' : '🌸'));
 
-    const isRepeticionesCat = q.category === 'repeticiones_bosque' || q.category === 'repeticiones_playa';
+    const isRepeticionesCat = ['repeticiones_bosque', 'repeticiones_playa', 'repeticiones_pueblo', 'repeticiones_disco'].includes(q.category);
     const catLabel = isRepeticionesCat
       ? (this.isGradeOne ? 'REPETICIONES' : 'Repeticiones')
       : (q.category === 'algoritmos'
@@ -3785,7 +5154,7 @@ class BityPlatformerGame {
           : (this.isGradeOne ? 'INSTRUCCIONES' : 'Instrucciones')));
 
     const codeBlockHtml = q.codeSnippet
-      ? `<pre class="plat-q-code">${q.codeSnippet.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>`
+      ? `<pre class="plat-q-code ${q.questionKind === 'image_select' ? 'plat-q-code-large' : ''}">${q.codeSnippet.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>`
       : '';
 
     const timerHeaderHtml = timedSeconds > 0
@@ -3805,16 +5174,20 @@ class BityPlatformerGame {
       `
       : '';
 
-    const html = `
-      <div class="plat-question-card ${timedSeconds > 0 ? 'plat-timed-rep-card' : ''}">
-        <div class="plat-q-header">
-          <span class="plat-q-badge">${badgeIcon} ${catLabel} · ${this.isGradeOne ? `GRADO ${this.grade}` : `${this.grade}.° Grado`}</span>
-          ${timerHeaderHtml}
+    const isImageMode = q.questionKind === 'image_select' && q.options.some(o => o.svgHtml);
+    const optionsHtml = isImageMode
+      ? `
+        <div class="plat-q-img-grid">
+          ${q.options.map(opt => `
+            <button type="button" class="plat-opt-btn plat-img-opt-btn" data-correct="${opt.isCorrect}">
+              <div class="plat-img-opt-letter">${opt.label}</div>
+              <div class="plat-img-opt-canvas">${opt.svgHtml || ''}</div>
+              <div class="plat-img-opt-caption">${opt.caption || opt.text}</div>
+            </button>
+          `).join('')}
         </div>
-        ${timerBarHtml}
-        ${codeBlockHtml}
-        <p class="plat-q-enunciado">${q.question}</p>
-
+      `
+      : `
         <div class="plat-q-options">
           ${q.options.map(opt => `
             <button type="button" class="plat-opt-btn" data-correct="${opt.isCorrect}">
@@ -3822,6 +5195,18 @@ class BityPlatformerGame {
             </button>
           `).join('')}
         </div>
+      `;
+
+    const html = `
+      <div class="plat-question-card ${timedSeconds > 0 ? 'plat-timed-rep-card' : ''} ${isImageMode ? 'plat-image-question-card' : ''}">
+        <div class="plat-q-header">
+          <span class="plat-q-badge">${badgeIcon} ${catLabel} · ${this.isGradeOne ? `GRADO ${this.grade}` : `${this.grade}.° Grado`}</span>
+          ${timerHeaderHtml}
+        </div>
+        ${timerBarHtml}
+        ${codeBlockHtml}
+        <p class="plat-q-enunciado">${q.question}</p>
+        ${optionsHtml}
         <div id="plat-q-feedback" class="plat-q-feedback"></div>
       </div>
     `;
@@ -3911,6 +5296,7 @@ class BityPlatformerGame {
       btn.onclick = () => {
         if (this.activeQuestionResolved) return;
         this.activeQuestionResolved = true;
+        btn.classList.add('opt-selected');
         btns.forEach(b => b.disabled = true);
         const isCorrect = btn.getAttribute('data-correct') === 'true';
 
@@ -3921,6 +5307,7 @@ class BityPlatformerGame {
         if (isCorrect) {
           btn.classList.add('opt-correct');
           this.playSound('coin');
+          if (itemId) this.correctCollectibleIds.add(itemId);
 
           if (itemId === 'c_flower' || itemCat === 'instrucciones') this.questionsAnswered.flower = true;
           else if (itemId === 'c_mush2' || itemCat === 'algoritmos') this.questionsAnswered.mushroom2 = true;
@@ -3928,13 +5315,18 @@ class BityPlatformerGame {
           else if (itemId === 'c_batt' || itemCat === 'matematica' || itemType === 'battery') this.questionsAnswered.math = true;
 
           this.score += 20;
+          if (this.currentLevelIndex === 7) {
+            this.bityDanceTimer = 2.0;
+          }
           this.updateHud();
           this.createSparkles(this.player.x + this.player.w / 2, this.player.y, '#facc15', 22);
 
           if (feedbackBox) {
-            const bityBadge = typeof getByteAvatarSvg === 'function'
-              ? `<span class="plat-q-bity-celebrate">${getByteAvatarSvg('happy')}</span>`
-              : '<span class="plat-q-bity-celebrate">🤖🎉</span>';
+            const bityBadge = this.currentLevelIndex === 7
+              ? `<span class="plat-q-bity-celebrate">${this.getBity90sAvatarSvg('happy')}</span>`
+              : (typeof getByteAvatarSvg === 'function'
+                ? `<span class="plat-q-bity-celebrate">${getByteAvatarSvg('happy')}</span>`
+                : '<span class="plat-q-bity-celebrate">🤖🎉</span>');
             feedbackBox.className = 'plat-q-feedback feedback-correct';
             feedbackBox.innerHTML = `${bityBadge}<span>${this.isGradeOne ? '🎉 ¡EXCELENTE! BITY CELEBRA: ' : '🎉 ¡Correcto! ¡Bity celebra! '}${qObj && qObj.explanation ? qObj.explanation : ''}</span>`;
           }
@@ -4162,19 +5554,47 @@ class BityPlatformerGame {
 
     } else {
       // ----------------------------------------------------
-      // VICTORIA DE NIVELES TEMÁTICOS NUEVOS (Nivel 4 Bosque / Nivel 5 Playa)
+      // VICTORIA DE NIVELES TEMÁTICOS (Nivel 4 Bosque, Nivel 5 Playa, Nivel 6 Pueblo, Nivel 7 Discoteca)
       // ----------------------------------------------------
-      const isForest = this.currentLevelIndex === 4;
-      const heroIcons = isForest ? '🌲 🍄 🏆' : '🏖️ 🦀 🏆';
-      const title = isForest
-        ? (this.isGradeOne ? '🎉 ¡BOSQUE MISTERIOSO SUPERADO!' : '🎉 ¡Bosque Misterioso Superado!')
-        : (this.isGradeOne ? '🎉 ¡AVENTURA EN LA PLAYA SUPERADA!' : '🎉 ¡Aventura en la Playa Superada!');
-      const msg = isForest
-        ? (this.isGradeOne ? '¡GENIAL! RECORRISTE EL BOSQUE Y DOMINASTE REPETICIONES. ¿PROBÁS LA PLAYA?' : '¡Excelente recorrido! Superaste los desafíos del bosque. Ahora podés explorar Aventura en la Playa.')
-        : (this.isGradeOne ? '¡INCREÍBLE! LLEGASTE AL FARO DE LA PLAYA CON BITY.' : '¡Increíble trabajo! Llegaste al faro de la playa resolviendo los retos de Repeticiones.');
+      this.stopDiscoMusic();
+      const lvl = this.currentLevelIndex;
+      const totalQ = this.collectibles ? this.collectibles.length : 4;
+      const doneQ = lvl >= 6 ? this.correctCollectibleIds.size : answeredCount;
+
+      let heroIcons = '🏖️ 🦀 🏆';
+      let title = this.isGradeOne ? '🎉 ¡AVENTURA EN LA PLAYA SUPERADA!' : '🎉 ¡Aventura en la Playa Superada!';
+      let msg = this.isGradeOne ? '¡INCREÍBLE! LLEGASTE AL FARO DE LA PLAYA CON BITY.' : '¡Increíble trabajo! Llegaste al faro de la playa resolviendo los retos de Repeticiones.';
+      let nextLevelTarget = null;
+      let nextBtnText = '';
+
+      if (lvl === 4) {
+        heroIcons = '🌲 🍄 🏆';
+        title = this.isGradeOne ? '🎉 ¡BOSQUE MISTERIOSO SUPERADO!' : '🎉 ¡Bosque Misterioso Superado!';
+        msg = this.isGradeOne ? '¡GENIAL! RECORRISTE EL BOSQUE Y DOMINASTE REPETICIONES. ¿PROBÁS LA PLAYA?' : '¡Excelente recorrido! Superaste los desafíos del bosque. Ahora podés explorar Aventura en la Playa.';
+        nextLevelTarget = 5;
+        nextBtnText = this.isGradeOne ? '🏖️ JUGAR EN LA PLAYA' : '🏖️ Jugar Aventura en la Playa';
+      } else if (lvl === 5) {
+        heroIcons = '🏖️ 🦀 🏆';
+        nextLevelTarget = 6;
+        nextBtnText = this.isGradeOne ? '🐮 IR AL PUEBLO DE LOS ANIMALES' : '🐮 Jugar Pueblo de los Animales';
+      } else if (lvl === 6) {
+        heroIcons = '🐮 🐴 🐑 🦆 🎉';
+        title = this.isGradeOne ? '🎉 ¡CELEBRACIÓN EN EL PUEBLO!' : '🎉 ¡Celebración en el Pueblo de los Animales!';
+        msg = this.isGradeOne
+          ? '¡TODOS LOS ANIMALES DEL PUEBLO FESTEJAN CON BITY! DOMINASTE LAS REPETICIONES DEL CAMPO.'
+          : '¡Todos los caballos, vacas, ovejas, gallinas y patos celebran tu victoria! Ahora podés bailar en la Discoteca de Bity.';
+        nextLevelTarget = 7;
+        nextBtnText = this.isGradeOne ? '🕺 IR A LA DISCOTECA' : '🕺 Jugar La Discoteca de Bity';
+      } else if (lvl === 7) {
+        heroIcons = `<div class="plat-disco-finale-dance">${this.getBity90sAvatarSvg('happy')} 🕺💃🤖🎶</div>`;
+        title = this.isGradeOne ? '🎶 ¡GRAN COREOGRAFÍA DE BITY 90s!' : '🎶 ¡Coreografía Final en La Discoteca de Bity!';
+        msg = this.isGradeOne
+          ? '¡BITY BAILA EN EL ESCENARIO CON LUCES Y MÚSICA! COMPLETASTE TODOS LOS DESAFÍOS DE LA DISCOTECA.'
+          : '¡Las luces brillan y suena la música retro! Bity realizó su coreografía final años 90 tras superar toda la pista.';
+      }
 
       const html = `
-        <div class="plat-victory-card plat-campaign-victory-card">
+        <div class="plat-victory-card plat-campaign-victory-card ${lvl === 7 ? 'plat-disco-victory-card' : ''}">
           <div class="plat-victory-icon">${heroIcons}</div>
           <h2 class="plat-modal-title plat-title-victory">${title}</h2>
           <p class="plat-victory-desc">${msg}</p>
@@ -4192,7 +5612,7 @@ class BityPlatformerGame {
             </div>
             <div class="plat-stat-box">
               <span class="plat-stat-icon">🎯</span>
-              <span class="plat-stat-val">${answeredCount} / 4</span>
+              <span class="plat-stat-val">${doneQ} / ${totalQ}</span>
               <span class="plat-stat-label">${this.isGradeOne ? 'DESAFÍOS' : 'Desafíos'}</span>
             </div>
             <div class="plat-stat-box">
@@ -4203,9 +5623,9 @@ class BityPlatformerGame {
           </div>
 
           <div class="plat-actions-row">
-            ${isForest ? `
+            ${nextLevelTarget ? `
               <button type="button" class="btn-plat-finish" id="btn-next-level">
-                🏖️ ${this.isGradeOne ? 'JUGAR EN LA PLAYA' : 'Jugar Aventura en la Playa'}
+                ${nextBtnText}
               </button>
             ` : `
               <button type="button" class="btn-plat-finish" id="btn-plat-complete-themed">
@@ -4225,8 +5645,8 @@ class BityPlatformerGame {
       this.showModal(html);
 
       const btnNext = document.getElementById('btn-next-level');
-      if (btnNext) {
-        btnNext.onclick = () => this.switchLevel(5);
+      if (btnNext && nextLevelTarget) {
+        btnNext.onclick = () => this.switchLevel(nextLevelTarget);
       }
 
       const btnFinishThemed = document.getElementById('btn-plat-complete-themed');
@@ -4259,6 +5679,7 @@ class BityPlatformerGame {
     this.isRunning = false;
     this.stopGlobalTimer();
     this.stopMathTimer();
+    this.stopDiscoMusic();
 
     const mins = Math.round(this.timeLimitSeconds / 60);
     let reasonText = '';
@@ -4272,9 +5693,13 @@ class BityPlatformerGame {
         : '¡Se agotaron las tres vidas! Bity necesita recuperar energía para volver a intentarlo.';
     }
 
+    const defeatIconHtml = this.currentLevelIndex === 7
+      ? `${this.getBity90sAvatarSvg('sad')} 💔`
+      : '🤖 💔';
+
     const html = `
       <div class="plat-defeat-card">
-        <div class="plat-defeat-icon">🤖 💔</div>
+        <div class="plat-defeat-icon" style="display:flex;align-items:center;justify-content:center;gap:10px;">${defeatIconHtml}</div>
         <h2 class="plat-modal-title plat-title-defeat">
           ${this.isGradeOne ? '¡INTENTO NO COMPLETADO!' : '¡Intento no completado!'}
         </h2>
@@ -4317,6 +5742,7 @@ class BityPlatformerGame {
 
   restartGame() {
     this.stopStormAmbience();
+    this.stopDiscoMusic();
     this.hideModal();
     this.lives = this.maxLives;
     this.timeRemaining = this.timeLimitSeconds;
@@ -4329,6 +5755,11 @@ class BityPlatformerGame {
     this.isTakingOff = false;
     this.takeoffTimer = 0;
     this.shipOffsetY = 0;
+    this.bityDanceTimer = 0;
+
+    if (this.questionManager && typeof this.questionManager.startNewLevelRun === 'function') {
+      this.questionManager.startNewLevelRun();
+    }
 
     // Resetear checkpoint seguro y jugador
     this.safeCheckpoint = { x: 60, y: 342 };
@@ -4344,6 +5775,7 @@ class BityPlatformerGame {
     for (const c of this.collectibles) {
       c.collected = false;
     }
+    this.correctCollectibleIds = new Set();
     this.questionsAnswered = {
       flower: false,
       mushroom: false,
@@ -4353,7 +5785,7 @@ class BityPlatformerGame {
 
     // Resetear posiciones iniciales de enemigos
     for (const en of this.enemies) {
-      if (['ground', 'wolf', 'crab', 'turtle'].includes(en.type)) {
+      if (['ground', 'wolf', 'crab', 'turtle', 'horse', 'cow', 'sheep', 'chicken', 'dog', 'dancer_kid', 'dancer_robot', 'dancer_zombie'].includes(en.type)) {
         en.x = en.minX + 20;
         en.dir = 1;
         en.facing = 'right';
@@ -4375,6 +5807,12 @@ class BityPlatformerGame {
     if (this.currentLevelIndex === 3 && this.soundEnabled) {
       this.startStormAmbience();
     }
+    if (this.currentLevelIndex === 7) {
+      this.bityDanceTimer = 1.6;
+      if (this.soundEnabled && this.discoMusicEnabled) {
+        this.startDiscoMusic();
+      }
+    }
   }
 
   // ========================================================
@@ -4383,6 +5821,7 @@ class BityPlatformerGame {
 
   destroy() {
     this.stopStormAmbience();
+    this.stopDiscoMusic();
     this.isRunning = false;
     this.isStarted = false;
     this.stopGlobalTimer();
