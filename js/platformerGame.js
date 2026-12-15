@@ -38,9 +38,9 @@ class BityPlatformerGame {
     this.storageKey = `lego_bity_plat_progress_g${this.grade}`;
     this.loadProgress();
 
-    // Nivel actual (1, 2 o 3)
+    // Nivel actual (1, 2, 3 para campaña base; 4 Bosque y 5 Playa disponibles libremente)
     this.currentLevelIndex = options.initialLevel || 1;
-    if (this.currentLevelIndex > this.unlockedLevel) {
+    if (this.currentLevelIndex < 4 && this.currentLevelIndex > this.unlockedLevel) {
       this.currentLevelIndex = this.unlockedLevel;
     }
 
@@ -58,9 +58,11 @@ class BityPlatformerGame {
     this.timeRemaining = 180;
     this.globalTimerInterval = null;
 
-    // Temporizador matemático de 30 segundos
+    // Temporizador de preguntas (30s matemática / 60s desafíos Bosque y Playa)
     this.mathTimerInterval = null;
+    this.mathTimerDuration = 30;
     this.mathTimeRemaining = 30;
+    this.activeQuestionResolved = false;
 
     // Sistema de audio y preferencia del usuario
     this.soundEnabled = (typeof localStorage !== 'undefined' && localStorage.getItem('lego_bity_plat_sound') === 'false') ? false : true;
@@ -73,9 +75,11 @@ class BityPlatformerGame {
     this.takeoffTimer = 0;
     this.shipOffsetY = 0;
 
-    // Peligros, clima y zonas de checkpoint
+    // Peligros, clima, decoración y animales ambientales
     this.hazards = [];
     this.puddles = [];
+    this.sceneryProps = [];
+    this.sceneryAnimals = [];
     this.weather = { isRaining: false, raindrops: [], lightningTimer: 0, lightningAlpha: 0, thunderTimer: 0 };
     this.checkpointZones = [];
 
@@ -155,14 +159,14 @@ class BityPlatformerGame {
     }
     if (this.currentLevelIndex < 3) {
       this.unlockedLevel = Math.max(this.unlockedLevel, this.currentLevelIndex + 1);
-    } else {
+    } else if (this.currentLevelIndex === 3) {
       this.unlockedLevel = 3;
     }
     this.saveProgress();
   }
 
   // ========================================================
-  // CONFIGURACIÓN DE LOS TRES NIVELES
+  // CONFIGURACIÓN DE LOS CINCO NIVELES
   // ========================================================
 
   loadLevelConfig(levelNum) {
@@ -170,9 +174,12 @@ class BityPlatformerGame {
     this.isVictory = false;
     this.isGameOver = false;
     this.isPausedForModal = false;
+    this.activeQuestionResolved = false;
     this.lives = this.maxLives;
     this.timeRemaining = this.timeLimitSeconds;
     this.score = 0;
+    this.sceneryProps = [];
+    this.sceneryAnimals = [];
     this.questionsAnswered = {
       flower: false,
       mushroom: false,
@@ -330,7 +337,7 @@ class BityPlatformerGame {
       // Meta: Compuerta de extracción de la fábrica
       this.goal = { x: 2440, y: 250, w: 70, h: 140, type: 'airlock' };
 
-    } else {
+    } else if (levelNum === 3) {
       // ----------------------------------------------------
       // NIVEL 3: EL PLANETA DE BITY (DESAFÍO CUMBRE - 5 ZONAS)
       // ----------------------------------------------------
@@ -506,6 +513,228 @@ class BityPlatformerGame {
           alpha: Math.random() * 0.4 + 0.35
         });
       }
+    } else if (levelNum === 4) {
+      // ----------------------------------------------------
+      // NIVEL 4: EL BOSQUE MISTERIOSO (REPETICIONES)
+      // ----------------------------------------------------
+      this.levelName = this.isGradeOne ? 'EL BOSQUE MISTERIOSO' : 'El Bosque Misterioso';
+      this.theme = 'forest';
+      this.worldWidth = 3200;
+      this.worldHeight = 450;
+      this.timeLimitSeconds = 240;
+      this.timeRemaining = 240;
+
+      this.checkpointZones = [
+        { x: 0, cp: { x: 60, y: 342 } },
+        { x: 800, cp: { x: 840, y: 342 } },
+        { x: 1620, cp: { x: 1660, y: 342 } },
+        { x: 2450, cp: { x: 2490, y: 342 } }
+      ];
+      this.safeCheckpoint = { x: 60, y: 342 };
+      this.hazards = [];
+      this.puddles = [];
+      this.weather = { isRaining: false, raindrops: [], lightningTimer: 0, lightningAlpha: 0, thunderTimer: 0 };
+
+      this.groundSegments = [
+        { x: 0, y: 390, w: 700, h: 60 },
+        { x: 790, y: 390, w: 730, h: 60 },
+        { x: 1620, y: 390, w: 740, h: 60 },
+        { x: 2460, y: 390, w: 740, h: 60 }
+      ];
+
+      this.platforms = [
+        // Zona 1: Primeros troncos, piedra y hongo inicial
+        { x: 230, y: 356, w: 42, h: 34, type: 'solid_brick', subtype: 'log' },
+        { x: 350, y: 300, w: 120, h: 20, type: 'branch' },
+        { x: 500, y: 270, w: 110, h: 20, type: 'branch' },
+        { x: 710, y: 315, w: 75, h: 18, type: 'branch' },
+
+        // Zona 2: Sendero elevado y plataformas móviles entre copas
+        { x: 980, y: 354, w: 40, h: 36, type: 'solid_brick', subtype: 'stone' },
+        { x: 1120, y: 295, w: 115, h: 20, type: 'branch' },
+        { x: 1270, y: 240, w: 120, h: 20, type: 'branch' },
+        { x: 1525, y: 310, w: 90, h: 18, isMoving: true, axis: 'x', minX: 1490, maxX: 1585, speedX: 1.3 * gradeSpeedScale, dirX: 1, vx: 0, vy: 0 },
+
+        // Zona 3: Claro profundo del bosque con troncos y puente colgante
+        { x: 1790, y: 352, w: 44, h: 38, type: 'solid_brick', subtype: 'log' },
+        { x: 1900, y: 290, w: 110, h: 20, type: 'branch' },
+        { x: 2045, y: 225, w: 115, h: 20, type: 'branch' },
+        { x: 2220, y: 275, w: 100, h: 18, isMoving: true, axis: 'y', minY: 220, maxY: 325, speedY: 1.25 * gradeSpeedScale, dirY: 1, vx: 0, vy: 0 },
+        { x: 2375, y: 310, w: 75, h: 18, type: 'branch' },
+
+        // Zona 4: Último tramo hacia el portal del bosque
+        { x: 2640, y: 354, w: 42, h: 36, type: 'solid_brick', subtype: 'stone' },
+        { x: 2780, y: 260, w: 130, h: 20, type: 'branch' },
+        { x: 2945, y: 305, w: 95, h: 18, type: 'branch' }
+      ];
+
+      this.bumpBlocks = [
+        { x: 390, y: 215, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 1160, y: 210, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 1940, y: 205, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 2820, y: 175, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 }
+      ];
+
+      // Hongos especiales distribuidos en las 4 zonas (60s de tiempo cada uno)
+      this.collectibles = [
+        { id: 'c_flower', x: 535, y: 230, w: 34, h: 34, type: 'forest_mushroom', variant: 'crimson', icon: '🍄', cat: 'repeticiones_bosque', difficulty: 'facil', timedSeconds: 60, collected: false },
+        { id: 'c_mush1', x: 1310, y: 200, w: 34, h: 34, type: 'forest_mushroom', variant: 'amber', icon: '🍄', cat: 'repeticiones_bosque', difficulty: 'medio', timedSeconds: 60, collected: false },
+        { id: 'c_mush2', x: 2085, y: 185, w: 34, h: 34, type: 'forest_mushroom', variant: 'violet', icon: '🍄', cat: 'repeticiones_bosque', difficulty: 'medio', timedSeconds: 60, collected: false },
+        { id: 'c_batt', x: 2830, y: 220, w: 34, h: 34, type: 'forest_mushroom', variant: 'golden', icon: '🍄', cat: 'repeticiones_bosque', difficulty: 'avanzado', timedSeconds: 60, collected: false }
+      ];
+
+      // Animales con colisión real: lobos/perros que caminan, se detienen y cambian dirección + murciélagos con alas animadas
+      this.enemies = [
+        { type: 'wolf', x: 340, y: 356, w: 46, h: 34, minX: 310, maxX: 630, speed: 1.45 * gradeSpeedScale, dir: 1, facing: 'right', pauseTimer: 0, pauseDuration: 0.75, stepPhase: 0 },
+        { type: 'wolf', x: 1080, y: 356, w: 46, h: 34, minX: 1050, maxX: 1450, speed: 1.65 * gradeSpeedScale, dir: -1, facing: 'left', pauseTimer: 0, pauseDuration: 0.7, stepPhase: 1.2 },
+        { type: 'wolf', x: 1890, y: 356, w: 46, h: 34, minX: 1860, maxX: 2290, speed: 1.75 * gradeSpeedScale, dir: 1, facing: 'right', pauseTimer: 0, pauseDuration: 0.65, stepPhase: 2.1 },
+        { type: 'wolf', x: 2720, y: 356, w: 46, h: 34, minX: 2700, maxX: 2990, speed: 1.85 * gradeSpeedScale, dir: -1, facing: 'left', pauseTimer: 0, pauseDuration: 0.6, stepPhase: 0.5 },
+        { type: 'bat', x: 1180, baseY: 165, y: 165, w: 42, h: 28, minX: 1050, maxX: 1420, speed: 1.85 * gradeSpeedScale, dir: 1, facing: 'right', angle: 0.2, wingPhase: 0 },
+        { type: 'bat', x: 2250, baseY: 170, y: 170, w: 42, h: 28, minX: 1960, maxX: 2380, speed: 2.05 * gradeSpeedScale, dir: -1, facing: 'left', angle: 1.4, wingPhase: 1.1 }
+      ];
+
+      // Palomas voladoras ambientales en lo alto del bosque
+      this.sceneryAnimals = [
+        { type: 'dove', x: 180, y: 82, baseY: 82, w: 34, h: 22, minX: 80, maxX: 980, speed: 1.35, dir: 1, wingPhase: 0.2 },
+        { type: 'dove', x: 1420, y: 68, baseY: 68, w: 34, h: 22, minX: 1050, maxX: 2250, speed: 1.5, dir: -1, wingPhase: 1.8 },
+        { type: 'dove', x: 2520, y: 78, baseY: 78, w: 34, h: 22, minX: 2150, maxX: 3120, speed: 1.4, dir: 1, wingPhase: 0.9 }
+      ];
+
+      // Elementos escénicos en múltiples planos del bosque
+      this.sceneryProps = [
+        { kind: 'tree', x: 120, y: 390, scale: 1.15, shade: 'emerald' },
+        { kind: 'bush', x: 175, y: 390, scale: 1.0 },
+        { kind: 'flower', x: 295, y: 390, color: '#f472b6' },
+        { kind: 'deco_mushroom', x: 470, y: 390 },
+        { kind: 'tree', x: 615, y: 390, scale: 0.95, shade: 'pine' },
+        { kind: 'stone', x: 665, y: 390, scale: 1.0 },
+        { kind: 'tree', x: 860, y: 390, scale: 1.25, shade: 'oak' },
+        { kind: 'bush', x: 930, y: 390, scale: 1.1 },
+        { kind: 'flower', x: 1040, y: 390, color: '#facc15' },
+        { kind: 'trunk', x: 1210, y: 390 },
+        { kind: 'tree', x: 1410, y: 390, scale: 1.05, shade: 'pine' },
+        { kind: 'deco_mushroom', x: 1485, y: 390 },
+        { kind: 'tree', x: 1695, y: 390, scale: 1.2, shade: 'emerald' },
+        { kind: 'bush', x: 1750, y: 390, scale: 0.95 },
+        { kind: 'flower', x: 1965, y: 390, color: '#38bdf8' },
+        { kind: 'stone', x: 2155, y: 390, scale: 1.15 },
+        { kind: 'tree', x: 2300, y: 390, scale: 1.0, shade: 'oak' },
+        { kind: 'tree', x: 2545, y: 390, scale: 1.3, shade: 'pine' },
+        { kind: 'trunk', x: 2605, y: 390 },
+        { kind: 'flower', x: 2775, y: 390, color: '#f472b6' },
+        { kind: 'bush', x: 2915, y: 390, scale: 1.05 },
+        { kind: 'deco_mushroom', x: 3005, y: 390 }
+      ];
+
+      this.goal = { x: 3070, y: 250, w: 76, h: 140, type: 'forest_arch' };
+
+    } else {
+      // ----------------------------------------------------
+      // NIVEL 5: AVENTURA EN LA PLAYA (REPETICIONES)
+      // ----------------------------------------------------
+      this.levelName = this.isGradeOne ? 'AVENTURA EN LA PLAYA' : 'Aventura en la Playa';
+      this.theme = 'beach';
+      this.worldWidth = 3400;
+      this.worldHeight = 450;
+      this.timeLimitSeconds = 240;
+      this.timeRemaining = 240;
+
+      this.checkpointZones = [
+        { x: 0, cp: { x: 60, y: 342 } },
+        { x: 840, cp: { x: 880, y: 342 } },
+        { x: 1720, cp: { x: 1760, y: 342 } },
+        { x: 2580, cp: { x: 2620, y: 342 } }
+      ];
+      this.safeCheckpoint = { x: 60, y: 342 };
+      this.hazards = [];
+      this.puddles = [];
+      this.weather = { isRaining: false, raindrops: [], lightningTimer: 0, lightningAlpha: 0, thunderTimer: 0 };
+
+      this.groundSegments = [
+        { x: 0, y: 390, w: 720, h: 60 },
+        { x: 840, y: 390, w: 760, h: 60 },
+        { x: 1720, y: 390, w: 740, h: 60 },
+        { x: 2580, y: 390, w: 820, h: 60 }
+      ];
+
+      this.platforms = [
+        // Zona 1: Pasarelas playeras, roca costera y estrella de mar especial
+        { x: 250, y: 356, w: 44, h: 34, type: 'solid_brick', subtype: 'beach_rock' },
+        { x: 385, y: 300, w: 110, h: 18, type: 'wood_dock' },
+        { x: 515, y: 265, w: 110, h: 18, type: 'wood_dock' },
+        { x: 735, y: 318, w: 88, h: 18, isMoving: true, axis: 'x', minX: 715, maxX: 795, speedX: 1.25 * gradeSpeedScale, dirX: 1, vx: 0, vy: 0 },
+
+        // Zona 2: Muelle alto y roca señalizada
+        { x: 1015, y: 354, w: 42, h: 36, type: 'solid_brick', subtype: 'beach_rock' },
+        { x: 1135, y: 295, w: 115, h: 18, type: 'wood_dock' },
+        { x: 1280, y: 235, w: 115, h: 18, type: 'wood_dock' },
+        { x: 1615, y: 315, w: 90, h: 18, isMoving: true, axis: 'x', minX: 1595, maxX: 1685, speedX: 1.45 * gradeSpeedScale, dirX: -1, vx: 0, vy: 0 },
+
+        // Zona 3: Bahía tropical con balsa elevadora y objeto enterrado
+        { x: 1890, y: 352, w: 44, h: 38, type: 'solid_brick', subtype: 'beach_rock' },
+        { x: 2010, y: 288, w: 105, h: 18, type: 'wood_dock' },
+        { x: 2170, y: 230, w: 110, h: 18, isMoving: true, axis: 'y', minY: 220, maxY: 325, speedY: 1.3 * gradeSpeedScale, dirY: 1, vx: 0, vy: 0 },
+        { x: 2475, y: 312, w: 88, h: 18, type: 'wood_dock' },
+
+        // Zona 4: Arena final y caracola hacia el faro
+        { x: 2770, y: 354, w: 42, h: 36, type: 'solid_brick', subtype: 'beach_rock' },
+        { x: 2885, y: 255, w: 120, h: 18, type: 'wood_dock' },
+        { x: 3045, y: 300, w: 100, h: 18, type: 'wood_dock' }
+      ];
+
+      this.bumpBlocks = [
+        { x: 420, y: 215, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 1175, y: 210, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 2045, y: 200, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 },
+        { x: 2925, y: 170, w: 38, h: 38, reward: 'coin', bumped: false, animOffsetY: 0, bumpTimer: 0 }
+      ];
+
+      // Elementos especiales de playa con preguntas de REPETICIONES (60s cada una)
+      this.collectibles = [
+        { id: 'c_flower', x: 555, y: 225, w: 34, h: 34, type: 'beach_star', icon: '🌟', cat: 'repeticiones_playa', difficulty: 'facil', timedSeconds: 60, collected: false },
+        { id: 'c_mush1', x: 1320, y: 195, w: 34, h: 34, type: 'beach_rock', icon: '🪨', cat: 'repeticiones_playa', difficulty: 'medio', timedSeconds: 60, collected: false },
+        { id: 'c_mush2', x: 2145, y: 342, w: 36, h: 34, type: 'beach_treasure', icon: '🧭', cat: 'repeticiones_playa', difficulty: 'medio', timedSeconds: 60, collected: false },
+        { id: 'c_batt', x: 2930, y: 215, w: 34, h: 34, type: 'beach_shell', icon: '🐚', cat: 'repeticiones_playa', difficulty: 'avanzado', timedSeconds: 60, collected: false }
+      ];
+
+      // Animales con colisión real: cangrejos, tortugas en arena y gaviotas en vuelo rasante
+      this.enemies = [
+        { type: 'crab', x: 390, y: 360, w: 40, h: 30, minX: 350, maxX: 660, speed: 1.7 * gradeSpeedScale, dir: 1, facing: 'right', clawPhase: 0 },
+        { type: 'turtle', x: 1120, y: 358, w: 46, h: 32, minX: 1085, maxX: 1520, speed: 1.15 * gradeSpeedScale, dir: -1, facing: 'left', stepPhase: 0 },
+        { type: 'crab', x: 1980, y: 360, w: 40, h: 30, minX: 1950, maxX: 2380, speed: 1.95 * gradeSpeedScale, dir: 1, facing: 'right', clawPhase: 1.4 },
+        { type: 'turtle', x: 2860, y: 358, w: 46, h: 32, minX: 2840, maxX: 3170, speed: 1.3 * gradeSpeedScale, dir: -1, facing: 'left', stepPhase: 0.8 },
+        { type: 'seagull', x: 1240, baseY: 165, y: 165, w: 42, h: 28, minX: 1080, maxX: 1470, speed: 2.0 * gradeSpeedScale, dir: 1, facing: 'right', angle: 0.4, wingPhase: 0 },
+        { type: 'seagull', x: 2300, baseY: 175, y: 175, w: 42, h: 28, minX: 2040, maxX: 2450, speed: 2.15 * gradeSpeedScale, dir: -1, facing: 'left', angle: 1.1, wingPhase: 1.2 }
+      ];
+
+      // Peces saltando/nadando en el mar y gaviotas lejanas decorativas
+      this.sceneryAnimals = [
+        { type: 'fish', x: 755, y: 416, baseY: 416, minX: 735, maxX: 815, speed: 0.75, dir: 1, color: '#f97316', jumpPhase: 0.2 },
+        { type: 'fish', x: 1645, y: 418, baseY: 418, minX: 1615, maxX: 1705, speed: 0.85, dir: -1, color: '#ec4899', jumpPhase: 1.7 },
+        { type: 'fish', x: 2510, y: 416, baseY: 416, minX: 2475, maxX: 2565, speed: 0.8, dir: 1, color: '#facc15', jumpPhase: 2.8 },
+        { type: 'seagull_bg', x: 260, y: 74, baseY: 74, minX: 120, maxX: 1100, speed: 1.25, dir: 1, wingPhase: 0.5 },
+        { type: 'seagull_bg', x: 1850, y: 65, baseY: 65, minX: 1350, maxX: 2600, speed: 1.35, dir: -1, wingPhase: 2.0 }
+      ];
+
+      // Props de playa: palmeras mecidas por el viento, sombrillas, castillos, caracoles, rocas y estrellas
+      this.sceneryProps = [
+        { kind: 'palm', x: 135, y: 390, scale: 1.1, phase: 0 },
+        { kind: 'umbrella', x: 205, y: 390, color: '#ef4444' },
+        { kind: 'seashell', x: 325, y: 390 },
+        { kind: 'sandcastle', x: 615, y: 390 },
+        { kind: 'palm', x: 920, y: 390, scale: 1.2, phase: 1.2 },
+        { kind: 'starfish_deco', x: 975, y: 390 },
+        { kind: 'umbrella', x: 1475, y: 390, color: '#3b82f6' },
+        { kind: 'beach_stone', x: 1545, y: 390 },
+        { kind: 'palm', x: 1810, y: 390, scale: 1.05, phase: 2.1 },
+        { kind: 'sandcastle', x: 2295, y: 390 },
+        { kind: 'seashell', x: 2395, y: 390 },
+        { kind: 'umbrella', x: 2685, y: 390, color: '#eab308' },
+        { kind: 'palm', x: 3115, y: 390, scale: 1.25, phase: 0.7 },
+        { kind: 'starfish_deco', x: 3175, y: 390 }
+      ];
+
+      this.goal = { x: 3245, y: 245, w: 74, h: 145, type: 'beach_lighthouse' };
     }
 
     // Inicializar jugador Bity
@@ -565,6 +794,8 @@ class BityPlatformerGame {
                 <span class="step-dot ${this.currentLevelIndex === 1 ? 'active' : (this.completedLevels.includes(1) ? 'done' : '')}">1</span>
                 <span class="step-dot ${this.currentLevelIndex === 2 ? 'active' : (this.completedLevels.includes(2) ? 'done' : (this.unlockedLevel >= 2 ? 'unlocked' : 'locked'))}">2</span>
                 <span class="step-dot ${this.currentLevelIndex === 3 ? 'active' : (this.completedLevels.includes(3) ? 'done' : (this.unlockedLevel >= 3 ? 'unlocked' : 'locked'))}">3</span>
+                <span class="step-dot ${this.currentLevelIndex === 4 ? 'active' : (this.completedLevels.includes(4) ? 'done' : 'unlocked')}" title="El Bosque Misterioso">4</span>
+                <span class="step-dot ${this.currentLevelIndex === 5 ? 'active' : (this.completedLevels.includes(5) ? 'done' : 'unlocked')}" title="Aventura en la Playa">5</span>
               </div>
             </div>
             <div class="plat-hud-timer-box" id="plat-timer-container">
@@ -579,10 +810,10 @@ class BityPlatformerGame {
               <span id="plat-score-val">${this.score}</span>
             </div>
             <div class="plat-hud-status-icons" id="plat-collectibles-status">
-              <span id="badge-obj-flower" class="plat-badge-pending" title="Instrucciones">🌸</span>
-              <span id="badge-obj-mushroom" class="plat-badge-pending" title="Programación">🍄</span>
-              <span id="badge-obj-algo" class="plat-badge-pending" title="Algoritmos" style="${this.currentLevelIndex >= 2 ? '' : 'display:none;'}">🧩</span>
-              <span id="badge-obj-battery" class="plat-badge-pending" title="Matemática">🔋</span>
+              <span id="badge-obj-flower" class="plat-badge-pending" title="Desafío 1">${this.currentLevelIndex === 4 ? '🍄' : (this.currentLevelIndex === 5 ? '🌟' : '🌸')}</span>
+              <span id="badge-obj-mushroom" class="plat-badge-pending" title="Desafío 2">${this.currentLevelIndex === 5 ? '🪨' : '🍄'}</span>
+              <span id="badge-obj-algo" class="plat-badge-pending" title="Desafío 3" style="${this.currentLevelIndex >= 2 ? '' : 'display:none;'}">${this.currentLevelIndex === 4 ? '🍄' : (this.currentLevelIndex === 5 ? '🧭' : '🧩')}</span>
+              <span id="badge-obj-battery" class="plat-badge-pending" title="Desafío 4">${this.currentLevelIndex === 4 ? '🍄' : (this.currentLevelIndex === 5 ? '🐚' : '🔋')}</span>
             </div>
           </div>
         </div>
@@ -920,6 +1151,7 @@ class BityPlatformerGame {
 
     this.globalTimerInterval = setInterval(() => {
       if (!this.isStarted || this.isGameOver || this.isVictory) return;
+      if (this.currentLevelIndex >= 4 && this.isPausedForModal) return;
 
       if (this.timeRemaining > 0) {
         this.timeRemaining--;
@@ -948,13 +1180,15 @@ class BityPlatformerGame {
     this.showDefeatScreen('time_out');
   }
 
-  startMathTimer() {
+  startMathTimer(durationSeconds = 30) {
     this.stopMathTimer();
-    this.mathTimeRemaining = 30;
+    this.mathTimerDuration = durationSeconds;
+    this.mathTimeRemaining = durationSeconds;
+    this.activeQuestionResolved = false;
     this.updateMathTimerDisplay();
 
     this.mathTimerInterval = setInterval(() => {
-      if (this.isGameOver || this.isVictory) {
+      if (this.isGameOver || this.isVictory || this.activeQuestionResolved) {
         this.stopMathTimer();
         return;
       }
@@ -981,12 +1215,13 @@ class BityPlatformerGame {
   updateMathTimerDisplay() {
     const bar = document.getElementById('plat-math-progress-bar');
     const digits = document.getElementById('plat-math-timer-digits');
+    const total = this.mathTimerDuration || 30;
     if (bar) {
-      const pct = (this.mathTimeRemaining / 30) * 100;
+      const pct = Math.max(0, (this.mathTimeRemaining / total) * 100);
       bar.style.width = `${pct}%`;
-      if (this.mathTimeRemaining <= 7) {
+      if (this.mathTimeRemaining <= 10) {
         bar.style.backgroundColor = '#ef4444';
-      } else if (this.mathTimeRemaining <= 15) {
+      } else if (this.mathTimeRemaining <= Math.round(total * 0.45)) {
         bar.style.backgroundColor = '#f59e0b';
       } else {
         bar.style.backgroundColor = '#10b981';
@@ -998,10 +1233,30 @@ class BityPlatformerGame {
   }
 
   handleMathTimeout() {
-    this.hideModal();
+    if (this.activeQuestionResolved) return;
+    this.activeQuestionResolved = true;
+    this.stopMathTimer();
+
+    if (this.modalContent) {
+      const btns = this.modalContent.querySelectorAll('.plat-opt-btn');
+      btns.forEach(b => { b.disabled = true; });
+      const feedbackBox = document.getElementById('plat-q-feedback');
+      if (feedbackBox) {
+        feedbackBox.className = 'plat-q-feedback feedback-wrong';
+        feedbackBox.innerHTML = this.isGradeOne
+          ? '⏰ ¡SE ACABÓ EL TIEMPO! -1 VIDA'
+          : '⏰ ¡Se acabó el tiempo! Perdés 1 vida.';
+      }
+    }
+
     this.playSound('wrong');
     this.addFloatingText(this.player.x, this.player.y - 15, this.isGradeOne ? '¡TIEMPO AGOTADO! -1 VIDA' : '¡Tiempo agotado! -1 vida', '#ef4444');
-    this.takeDamage('math_timeout');
+    setTimeout(() => {
+      if (this.isPausedForModal) {
+        this.hideModal();
+        this.takeDamage('question_timeout');
+      }
+    }, 650);
   }
 
   // ========================================================
@@ -1043,13 +1298,15 @@ class BityPlatformerGame {
 
     // Resetear posiciones de patrulla de enemigos
     for (const en of this.enemies) {
-      if (en.type === 'ground') {
+      if (['ground', 'wolf', 'crab', 'turtle'].includes(en.type)) {
         en.x = en.minX + 20;
         en.dir = 1;
         en.facing = 'right';
-      } else if (en.type === 'drone') {
+        if (en.pauseTimer !== undefined) en.pauseTimer = 0;
+      } else if (['drone', 'bat', 'seagull'].includes(en.type)) {
         en.x = en.minX + 20;
         en.dir = 1;
+        if (en.facing) en.facing = 'right';
       }
     }
 
@@ -1075,12 +1332,15 @@ class BityPlatformerGame {
       } else {
         this.updatePlatforms();
         this.updatePhysics();
-        this.updateEnemies();
+        this.updateEnemies(dt);
         this.updateHazards(dt);
       }
+      this.updateSceneryAnimals(dt);
       this.updateWeather(dt);
       this.updateParticles();
       this.updateCamera();
+    } else if (!this.isPausedForModal && !this.isGameOver && !this.isVictory) {
+      this.updateSceneryAnimals(dt);
     }
 
     this.render();
@@ -1296,6 +1556,7 @@ class BityPlatformerGame {
   }
 
   checkCollectibleCollisions() {
+    if (this.isPausedForModal || this.isGameOver || this.isVictory) return;
     const p = this.player;
 
     for (const c of this.collectibles) {
@@ -1314,9 +1575,11 @@ class BityPlatformerGame {
   }
 
   handleCollectiblePickup(item) {
+    if (this.isPausedForModal) return;
     item.collected = true;
+    this.activeQuestionResolved = false;
     this.playSound('pop');
-    this.createSparkles(item.x + item.w / 2, item.y + item.h / 2, '#38bdf8', 16);
+    this.createSparkles(item.x + item.w / 2, item.y + item.h / 2, item.glow || '#38bdf8', 16);
 
     // Detener movimiento temporalmente
     this.isPausedForModal = true;
@@ -1325,13 +1588,13 @@ class BityPlatformerGame {
     this.keys.jump = false;
     this.player.vx = 0;
 
-    // Seleccionar pregunta aleatoria del banco
+    // Seleccionar pregunta aleatoria del banco (con dificultad progresiva para Bosque/Playa)
     let cat = item.cat || 'instrucciones';
     if (item.type === 'flower') cat = 'instrucciones';
     else if (item.type === 'battery') cat = 'matematica';
 
     const questionObj = this.questionManager
-      ? this.questionManager.getQuestion(this.grade, cat, this.currentLevelIndex)
+      ? this.questionManager.getQuestion(this.grade, cat, this.currentLevelIndex, item.difficulty || null)
       : null;
 
     if (item.type === 'battery') {
@@ -1481,7 +1744,7 @@ class BityPlatformerGame {
     }
   }
 
-  updateEnemies() {
+  updateEnemies(dt = 0.016) {
     const p = this.player;
 
     for (const en of this.enemies) {
@@ -1527,6 +1790,142 @@ class BityPlatformerGame {
           p.y < en.y + en.h - 4
         ) {
           this.takeDamage('flying_drone');
+        }
+      } else if (en.type === 'wolf') {
+        // Perros/lobos: caminan, se detienen brevemente y cambian de dirección
+        if (en.pauseTimer && en.pauseTimer > 0) {
+          en.pauseTimer = Math.max(0, en.pauseTimer - dt);
+        } else {
+          en.x += en.speed * en.dir;
+          en.stepPhase = (en.stepPhase || 0) + 0.22;
+          if (en.x >= en.maxX) {
+            en.x = en.maxX;
+            en.dir = -1;
+            en.facing = 'left';
+            en.pauseTimer = en.pauseDuration || 0.7;
+          } else if (en.x <= en.minX) {
+            en.x = en.minX;
+            en.dir = 1;
+            en.facing = 'right';
+            en.pauseTimer = en.pauseDuration || 0.7;
+          }
+        }
+
+        if (
+          p.x + p.w > en.x + 5 &&
+          p.x < en.x + en.w - 5 &&
+          p.y + p.h > en.y + 6 &&
+          p.y < en.y + en.h
+        ) {
+          this.takeDamage('forest_wolf');
+        }
+      } else if (en.type === 'bat') {
+        // Murciélagos que aletean por la zona superior del bosque
+        en.x += en.speed * en.dir;
+        en.angle = (en.angle || 0) + 0.055;
+        en.wingPhase = (en.wingPhase || 0) + 0.26;
+        en.y = en.baseY + Math.sin(en.angle) * 24;
+
+        if (en.x >= en.maxX) {
+          en.x = en.maxX;
+          en.dir = -1;
+          en.facing = 'left';
+        } else if (en.x <= en.minX) {
+          en.x = en.minX;
+          en.dir = 1;
+          en.facing = 'right';
+        }
+
+        if (
+          p.x + p.w > en.x + 4 &&
+          p.x < en.x + en.w - 4 &&
+          p.y + p.h > en.y + 4 &&
+          p.y < en.y + en.h - 4
+        ) {
+          this.takeDamage('forest_bat');
+        }
+      } else if (en.type === 'crab' || en.type === 'turtle') {
+        // Cangrejos y tortugas caminando por la arena
+        en.x += en.speed * en.dir;
+        if (en.type === 'crab') {
+          en.clawPhase = (en.clawPhase || 0) + 0.24;
+        } else {
+          en.stepPhase = (en.stepPhase || 0) + 0.16;
+        }
+        if (en.x >= en.maxX) {
+          en.x = en.maxX;
+          en.dir = -1;
+          en.facing = 'left';
+        } else if (en.x <= en.minX) {
+          en.x = en.minX;
+          en.dir = 1;
+          en.facing = 'right';
+        }
+
+        if (
+          p.x + p.w > en.x + 5 &&
+          p.x < en.x + en.w - 5 &&
+          p.y + p.h > en.y + 6 &&
+          p.y < en.y + en.h
+        ) {
+          this.takeDamage(en.type === 'crab' ? 'beach_crab' : 'beach_turtle');
+        }
+      } else if (en.type === 'seagull') {
+        // Gaviotas volando en vuelo rasante
+        en.x += en.speed * en.dir;
+        en.angle = (en.angle || 0) + 0.05;
+        en.wingPhase = (en.wingPhase || 0) + 0.22;
+        en.y = en.baseY + Math.sin(en.angle) * 22;
+
+        if (en.x >= en.maxX) {
+          en.x = en.maxX;
+          en.dir = -1;
+          en.facing = 'left';
+        } else if (en.x <= en.minX) {
+          en.x = en.minX;
+          en.dir = 1;
+          en.facing = 'right';
+        }
+
+        if (
+          p.x + p.w > en.x + 5 &&
+          p.x < en.x + en.w - 5 &&
+          p.y + p.h > en.y + 4 &&
+          p.y < en.y + en.h - 4
+        ) {
+          this.takeDamage('beach_seagull');
+        }
+      }
+    }
+  }
+
+  updateSceneryAnimals(dt = 0.016) {
+    if (!this.sceneryAnimals || this.sceneryAnimals.length === 0) return;
+
+    for (const sa of this.sceneryAnimals) {
+      if (sa.type === 'dove' || sa.type === 'seagull_bg') {
+        sa.x += sa.speed * sa.dir;
+        sa.wingPhase = (sa.wingPhase || 0) + 0.18 + dt * 2;
+        sa.y = sa.baseY + Math.sin(sa.wingPhase * 0.4) * 10;
+        if (sa.x >= sa.maxX) {
+          sa.x = sa.maxX;
+          sa.dir = -1;
+        } else if (sa.x <= sa.minX) {
+          sa.x = sa.minX;
+          sa.dir = 1;
+        }
+      } else if (sa.type === 'fish') {
+        sa.x += sa.speed * sa.dir;
+        sa.jumpPhase = (sa.jumpPhase || 0) + 0.05 + dt * 0.6;
+        // Ocasionalmente da un pequeño salto fuera del agua
+        const leapWave = Math.sin(sa.jumpPhase);
+        sa.y = leapWave > 0.65 ? sa.baseY - (leapWave - 0.65) * 75 : sa.baseY + Math.sin(sa.jumpPhase * 2.5) * 4;
+        if (sa.x >= sa.maxX) {
+          sa.x = sa.maxX;
+          sa.dir = -1;
+        } else if (sa.x <= sa.minX) {
+          sa.x = sa.minX;
+          sa.dir = 1;
         }
       }
     }
@@ -1614,6 +2013,10 @@ class BityPlatformerGame {
 
     // 1. Fondo temático según nivel
     this.renderBackground(ctx);
+
+    // 1.5. Elementos escénicos en múltiples planos y fauna ambiental (Bosque / Playa)
+    this.renderSceneryProps(ctx);
+    this.renderSceneryAnimals(ctx);
 
     // 2. Charcos de lluvia en el suelo (Nivel 3)
     this.renderPuddles(ctx);
@@ -1853,6 +2256,113 @@ class BityPlatformerGame {
         ctx.fill();
       }
 
+    } else if (this.theme === 'forest') {
+      // Nivel 4: El Bosque Misterioso (cielo esmeralda, neblina cálida, arboleda multicapa)
+      sky.addColorStop(0, '#071f1a');
+      sky.addColorStop(0.45, '#0f3b2e');
+      sky.addColorStop(0.85, '#1b5e43');
+      sky.addColorStop(1, '#2d7a55');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, this.worldWidth, this.viewHeight);
+
+      // Rayos de luz suaves filtrándose entre las copas
+      ctx.save();
+      for (let lx = 90; lx < this.worldWidth; lx += 380) {
+        const beamGrad = ctx.createLinearGradient(lx, 0, lx + 80, 390);
+        beamGrad.addColorStop(0, 'rgba(187, 247, 208, 0.14)');
+        beamGrad.addColorStop(1, 'rgba(187, 247, 208, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(lx, 0);
+        ctx.lineTo(lx + 55, 0);
+        ctx.lineTo(lx + 150, 390);
+        ctx.lineTo(lx + 45, 390);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Plano lejano de pinos y colinas boscosas
+      ctx.fillStyle = '#0c3125';
+      for (let tx = -40; tx < this.worldWidth + 120; tx += 140) {
+        ctx.beginPath();
+        ctx.moveTo(tx, 390);
+        ctx.lineTo(tx + 55, 195);
+        ctx.lineTo(tx + 110, 390);
+        ctx.fill();
+      }
+
+      // Luciérnagas o motas mágicas del bosque flotando suavemente
+      const t = Date.now() / 700;
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.45)';
+      for (let fx = 60; fx < this.worldWidth; fx += 185) {
+        const fy = 180 + ((fx * 31) % 140) + Math.sin(t + fx * 0.03) * 14;
+        ctx.beginPath();
+        ctx.arc(fx + Math.cos(t + fx) * 8, fy, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+    } else if (this.theme === 'beach') {
+      // Nivel 5: Aventura en la Playa (cielo soleado, nubes, sol, mar con olas animadas)
+      sky.addColorStop(0, '#0284c7');
+      sky.addColorStop(0.5, '#38bdf8');
+      sky.addColorStop(1, '#bae6fd');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, this.worldWidth, this.viewHeight);
+
+      // Sol radiante siguiendo suavemente la cámara
+      const sunX = this.cameraX + 690;
+      const sunY = 72;
+      const sunPulse = Math.sin(Date.now() / 600) * 4;
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 48 + sunPulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 31, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nubes blancas suaves desplazándose
+      const cloudDrift = (Date.now() / 90) % 420;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      for (let cx = -180 + cloudDrift; cx < this.worldWidth + 200; cx += 420) {
+        ctx.beginPath();
+        ctx.arc(cx, 82, 22, 0, Math.PI * 2);
+        ctx.arc(cx + 22, 74, 28, 0, Math.PI * 2);
+        ctx.arc(cx + 48, 82, 22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Océano de fondo y canal entre islas con olas animadas
+      const waveT = Date.now() / 360;
+      ctx.fillStyle = '#0369a1';
+      ctx.fillRect(0, 342, this.worldWidth, 108);
+
+      // Primera capa de olas turquesa animadas
+      ctx.fillStyle = '#0ea5e9';
+      ctx.beginPath();
+      ctx.moveTo(0, 450);
+      for (let x = 0; x <= this.worldWidth + 40; x += 40) {
+        const wy = 356 + Math.sin(x * 0.028 + waveT) * 6;
+        ctx.lineTo(x, wy);
+      }
+      ctx.lineTo(this.worldWidth, 450);
+      ctx.closePath();
+      ctx.fill();
+
+      // Segunda capa de espuma blanca en la cresta de las olas
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.65)';
+      ctx.beginPath();
+      ctx.moveTo(0, 450);
+      for (let x = 0; x <= this.worldWidth + 32; x += 32) {
+        const wy = 374 + Math.sin(x * 0.035 - waveT * 1.15) * 5;
+        ctx.lineTo(x, wy);
+      }
+      ctx.lineTo(this.worldWidth, 450);
+      ctx.closePath();
+      ctx.fill();
+
     } else {
       // Nivel 3: El planeta de Bity (Tormenta cósmica alienígena con lluvia, nubes y atmósfera electrizante)
       sky.addColorStop(0, '#060310');
@@ -1910,6 +2420,211 @@ class BityPlatformerGame {
     }
   }
 
+  renderSceneryProps(ctx) {
+    if (!this.sceneryProps || this.sceneryProps.length === 0) return;
+    const t = Date.now() / 650;
+
+    for (const pr of this.sceneryProps) {
+      if (pr.x < this.cameraX - 180 || pr.x > this.cameraX + this.viewWidth + 180) continue;
+      ctx.save();
+
+      if (pr.kind === 'tree') {
+        const s = pr.scale || 1;
+        // Tronco
+        ctx.fillStyle = '#5c3a21';
+        ctx.fillRect(pr.x - 10 * s, pr.y - 95 * s, 20 * s, 95 * s);
+        if (pr.shade === 'pine') {
+          ctx.fillStyle = '#14532d';
+          for (let layer = 0; layer < 3; layer++) {
+            const ly = pr.y - (55 + layer * 35) * s;
+            const lw = (54 - layer * 10) * s;
+            ctx.beginPath();
+            ctx.moveTo(pr.x - lw, ly);
+            ctx.lineTo(pr.x, ly - 54 * s);
+            ctx.lineTo(pr.x + lw, ly);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else {
+          ctx.fillStyle = pr.shade === 'oak' ? '#15803d' : '#166534';
+          ctx.beginPath();
+          ctx.arc(pr.x, pr.y - 110 * s, 40 * s, 0, Math.PI * 2);
+          ctx.arc(pr.x - 26 * s, pr.y - 92 * s, 28 * s, 0, Math.PI * 2);
+          ctx.arc(pr.x + 26 * s, pr.y - 92 * s, 28 * s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (pr.kind === 'bush') {
+        const s = pr.scale || 1;
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.arc(pr.x - 14 * s, pr.y - 12 * s, 14 * s, 0, Math.PI * 2);
+        ctx.arc(pr.x + 14 * s, pr.y - 12 * s, 14 * s, 0, Math.PI * 2);
+        ctx.arc(pr.x, pr.y - 20 * s, 18 * s, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pr.kind === 'flower') {
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(pr.x - 1, pr.y - 16, 2, 16);
+        ctx.fillStyle = pr.color || '#f472b6';
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y - 18, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y - 18, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pr.kind === 'deco_mushroom') {
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(pr.x - 4, pr.y - 14, 8, 14);
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y - 14, 11, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(pr.x - 4, pr.y - 20, 3, 3);
+        ctx.fillRect(pr.x + 2, pr.y - 18, 3, 3);
+      } else if (pr.kind === 'stone' || pr.kind === 'beach_stone') {
+        const s = pr.scale || 1;
+        ctx.fillStyle = pr.kind === 'beach_stone' ? '#78716c' : '#64748b';
+        ctx.beginPath();
+        ctx.ellipse(pr.x, pr.y - 8 * s, 18 * s, 11 * s, 0, Math.PI, 0);
+        ctx.fill();
+      } else if (pr.kind === 'trunk') {
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(pr.x - 20, pr.y - 14, 40, 14);
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.ellipse(pr.x + 20, pr.y - 7, 4, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pr.kind === 'palm') {
+        // Palmera mecida por el viento de la playa
+        const s = pr.scale || 1;
+        const sway = Math.sin(t + (pr.phase || 0)) * 7;
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 11 * s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pr.x, pr.y);
+        ctx.quadraticCurveTo(pr.x + 12 * s, pr.y - 70 * s, pr.x + sway, pr.y - 135 * s);
+        ctx.stroke();
+
+        const topX = pr.x + sway;
+        const topY = pr.y - 135 * s;
+        // Cocos
+        ctx.fillStyle = '#78350f';
+        ctx.beginPath();
+        ctx.arc(topX - 6, topY + 6, 5, 0, Math.PI * 2);
+        ctx.arc(topX + 6, topY + 6, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hojas de palmera animadas
+        ctx.fillStyle = '#16a34a';
+        const angles = [-2.5, -1.9, -1.1, -0.5, 0.2, 0.7];
+        for (const a of angles) {
+          ctx.save();
+          ctx.translate(topX, topY);
+          ctx.rotate(a + sway * 0.02);
+          ctx.beginPath();
+          ctx.ellipse(26 * s, 0, 28 * s, 7 * s, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      } else if (pr.kind === 'umbrella') {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(pr.x - 2, pr.y - 54, 4, 54);
+        ctx.fillStyle = pr.color || '#ef4444';
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y - 46, 30, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y - 46, 16, Math.PI, 0);
+        ctx.fill();
+      } else if (pr.kind === 'sandcastle') {
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(pr.x - 22, pr.y - 26, 44, 26);
+        ctx.fillRect(pr.x - 24, pr.y - 38, 12, 38);
+        ctx.fillRect(pr.x + 12, pr.y - 38, 12, 38);
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y - 8, 8, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(pr.x - 1, pr.y - 42, 2, 16);
+        ctx.beginPath();
+        ctx.moveTo(pr.x + 1, pr.y - 42);
+        ctx.lineTo(pr.x + 13, pr.y - 37);
+        ctx.lineTo(pr.x + 1, pr.y - 32);
+        ctx.fill();
+      } else if (pr.kind === 'seashell') {
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y - 6, 9, Math.PI, 0);
+        ctx.fill();
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else if (pr.kind === 'starfish_deco') {
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y - 6, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  renderSceneryAnimals(ctx) {
+    if (!this.sceneryAnimals || this.sceneryAnimals.length === 0) return;
+
+    for (const sa of this.sceneryAnimals) {
+      if (sa.x < this.cameraX - 80 || sa.x > this.cameraX + this.viewWidth + 80) continue;
+      ctx.save();
+      ctx.translate(sa.x, sa.y);
+
+      if (sa.type === 'dove' || sa.type === 'seagull_bg') {
+        const flap = Math.sin(sa.wingPhase || 0) * 9;
+        if (sa.dir < 0) ctx.scale(-1, 1);
+        ctx.fillStyle = sa.type === 'dove' ? '#f8fafc' : '#e2e8f0';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 12, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Alas batiendo
+        ctx.strokeStyle = sa.type === 'dove' ? '#e2e8f0' : '#94a3b8';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-2, -1);
+        ctx.quadraticCurveTo(-8, -14 + flap, -16, -4 + flap);
+        ctx.moveTo(2, -1);
+        ctx.quadraticCurveTo(8, -14 + flap, 15, -4 + flap);
+        ctx.stroke();
+        // Pico
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(11, -2, 5, 3);
+      } else if (sa.type === 'fish') {
+        if (sa.dir < 0) ctx.scale(-1, 1);
+        ctx.fillStyle = sa.color || '#f97316';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 11, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Cola del pez
+        ctx.beginPath();
+        ctx.moveTo(-9, 0);
+        ctx.lineTo(-16, -6);
+        ctx.lineTo(-16, 6);
+        ctx.closePath();
+        ctx.fill();
+        // Ojo
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(6, -1.5, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
+
   renderGround(ctx) {
     for (const g of this.groundSegments) {
       if (this.theme === 'valley') {
@@ -1936,6 +2651,24 @@ class BityPlatformerGame {
           ctx.lineTo(sx + 8, g.y);
           ctx.fill();
         }
+      } else if (this.theme === 'forest') {
+        // Tierra húmeda del bosque con sendero y césped musgoso
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(g.x, g.y, g.w, g.h);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(g.x, g.y + 16, g.w, 10);
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(g.x, g.y, g.w, 13);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(g.x, g.y, g.w, 3);
+      } else if (this.theme === 'beach') {
+        // Arena dorada cálida con orilla suave
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(g.x, g.y, g.w, g.h);
+        ctx.fillStyle = '#fcd34d';
+        ctx.fillRect(g.x, g.y, g.w, 18);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(g.x, g.y, g.w, 4);
       } else {
         // Suelo alienígena violeta con borde de neón magenta
         ctx.fillStyle = '#1e1b4b';
@@ -1953,11 +2686,14 @@ class BityPlatformerGame {
       ctx.save();
       if (p.isMoving) {
         // Plataforma móvil con indicación luminosa y flechas
-        ctx.fillStyle = this.theme === 'factory' ? '#b45309' : (this.theme === 'alien_planet' ? '#7e22ce' : '#0284c7');
+        ctx.fillStyle = this.theme === 'factory' ? '#b45309'
+          : (this.theme === 'alien_planet' ? '#7e22ce'
+          : (this.theme === 'forest' ? '#78350f'
+          : (this.theme === 'beach' ? '#b45309' : '#0284c7')));
         ctx.fillRect(p.x, p.y, p.w, p.h);
 
         // Borde brillante pulsante
-        ctx.fillStyle = '#facc15';
+        ctx.fillStyle = this.theme === 'forest' ? '#4ade80' : '#facc15';
         ctx.fillRect(p.x, p.y, p.w, 4);
 
         // Flechas indicadoras de movimiento
@@ -1969,19 +2705,43 @@ class BityPlatformerGame {
         ctx.fillText(arrow, p.x + p.w / 2, p.y + p.h / 2);
 
       } else if (p.type === 'solid_brick') {
-        // Bloque sólido estilo Lego tech
-        ctx.fillStyle = '#0284c7';
-        ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(p.x, p.y, p.w, 4);
-        ctx.fillStyle = '#0369a1';
-        ctx.fillRect(p.x + 8, p.y - 4, 10, 4);
-        ctx.fillRect(p.x + 22, p.y - 4, 10, 4);
+        if (p.subtype === 'log') {
+          // Tronco caído del bosque
+          ctx.fillStyle = '#78350f';
+          ctx.beginPath();
+          ctx.roundRect(p.x, p.y, p.w, p.h, 8);
+          ctx.fill();
+          ctx.fillStyle = '#16a34a';
+          ctx.fillRect(p.x + 4, p.y, p.w - 8, 5);
+        } else if (p.subtype === 'stone' || p.subtype === 'beach_rock') {
+          // Roca sólida del bosque o costa
+          ctx.fillStyle = p.subtype === 'beach_rock' ? '#78716c' : '#64748b';
+          ctx.beginPath();
+          ctx.roundRect(p.x, p.y, p.w, p.h, 10);
+          ctx.fill();
+          ctx.fillStyle = p.subtype === 'beach_rock' ? '#a8a29e' : '#94a3b8';
+          ctx.fillRect(p.x + 6, p.y + 3, p.w - 14, 5);
+        } else {
+          // Bloque sólido estilo Lego tech
+          ctx.fillStyle = '#0284c7';
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(p.x, p.y, p.w, 4);
+          ctx.fillStyle = '#0369a1';
+          ctx.fillRect(p.x + 8, p.y - 4, 10, 4);
+          ctx.fillRect(p.x + 22, p.y - 4, 10, 4);
+        }
 
       } else {
-        // Plataforma estándar
-        const baseCol = this.theme === 'factory' ? '#44403c' : (this.theme === 'alien_planet' ? '#3b0764' : '#0f172a');
-        const rimCol = this.theme === 'factory' ? '#f59e0b' : (this.theme === 'alien_planet' ? '#c084fc' : '#38bdf8');
+        // Plataforma estándar (ramas en bosque, muelles en playa)
+        const baseCol = this.theme === 'factory' ? '#44403c'
+          : (this.theme === 'alien_planet' ? '#3b0764'
+          : (this.theme === 'forest' ? '#713f12'
+          : (this.theme === 'beach' ? '#92400e' : '#0f172a')));
+        const rimCol = this.theme === 'factory' ? '#f59e0b'
+          : (this.theme === 'alien_planet' ? '#c084fc'
+          : (this.theme === 'forest' ? '#22c55e'
+          : (this.theme === 'beach' ? '#fde68a' : '#38bdf8')));
         ctx.fillStyle = baseCol;
         ctx.fillRect(p.x, p.y, p.w, p.h);
         ctx.fillStyle = rimCol;
@@ -2031,28 +2791,49 @@ class BityPlatformerGame {
         const cy = c.y + bobOffset;
 
         ctx.save();
-        // Halo de resplandor según la categoría pedagógica
-        const haloCol = c.type === 'flower' ? 'rgba(236, 72, 153, 0.28)'
+        // Halo de resplandor según el tipo de objeto
+        const haloCol = c.glow ? `${c.glow}44`
+          : (c.type === 'flower' ? 'rgba(236, 72, 153, 0.28)'
           : (c.type === 'mushroom' ? 'rgba(234, 179, 8, 0.28)'
           : (c.type === 'algo_chip' ? 'rgba(56, 189, 248, 0.28)'
-          : 'rgba(34, 197, 94, 0.28)'));
+          : 'rgba(34, 197, 94, 0.28)')));
 
         ctx.fillStyle = haloCol;
         ctx.beginPath();
         ctx.arc(c.x + c.w / 2, cy + c.h / 2, 22, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.font = '28px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
+        if (c.type === 'forest_mushroom') {
+          // Hongo especial luminoso con sombrero pintado y signo de pregunta
+          const capColors = { crimson: '#ef4444', amber: '#f59e0b', violet: '#a855f7', golden: '#eab308' };
+          const capCol = capColors[c.variant] || '#ef4444';
+          ctx.fillStyle = '#fef3c7';
+          ctx.fillRect(c.x + 11, cy + 16, 12, 15);
+          ctx.fillStyle = capCol;
+          ctx.beginPath();
+          ctx.arc(c.x + 17, cy + 16, 15, Math.PI, 0);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(c.x + 10, cy + 11, 2.5, 0, Math.PI * 2);
+          ctx.arc(c.x + 24, cy + 11, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('?', c.x + 17, cy + 25);
+        } else {
+          ctx.font = '28px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
 
-        ctx.shadowBlur = 12;
-        ctx.shadowColor = c.type === 'flower' ? '#ec4899'
-          : (c.type === 'mushroom' ? '#eab308'
-          : (c.type === 'algo_chip' ? '#38bdf8'
-          : '#22c55e'));
+          ctx.shadowBlur = 12;
+          ctx.shadowColor = c.glow || (c.type === 'flower' ? '#ec4899'
+            : (c.type === 'mushroom' ? '#eab308'
+            : (c.type === 'algo_chip' ? '#38bdf8'
+            : '#22c55e')));
 
-        ctx.fillText(c.icon, c.x + c.w / 2, cy + c.h / 2);
+          ctx.fillText(c.icon, c.x + c.w / 2, cy + c.h / 2);
+        }
         ctx.restore();
       }
     }
@@ -2155,6 +2936,54 @@ class BityPlatformerGame {
       ctx.fillStyle = '#facc15';
       ctx.font = 'bold 12px Fredoka, sans-serif';
       ctx.fillText(this.isGradeOne ? 'SALIDA' : 'Salida', g.x + g.w / 2, g.y + 12);
+
+    } else if (g.type === 'forest_arch') {
+      // Arco mágico del bosque con farol iluminado
+      ctx.fillStyle = '#5c3a21';
+      ctx.fillRect(g.x + 6, g.y + 24, 14, g.h - 24);
+      ctx.fillRect(g.x + g.w - 20, g.y + 24, 14, g.h - 24);
+      ctx.beginPath();
+      ctx.roundRect(g.x, g.y + 14, g.w, 22, 8);
+      ctx.fill();
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(g.x + 2, g.y + 12, g.w - 4, 6);
+      const glow = 0.45 + Math.sin(Date.now() / 220) * 0.2;
+      ctx.fillStyle = `rgba(250, 204, 21, ${glow})`;
+      ctx.beginPath();
+      ctx.arc(g.x + g.w / 2, g.y + 72, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = '26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🏡', g.x + g.w / 2, g.y + 82);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 12px Fredoka, sans-serif';
+      ctx.fillText(this.isGradeOne ? 'META BOSQUE' : 'Meta del Bosque', g.x + g.w / 2, g.y + 4);
+
+    } else if (g.type === 'beach_lighthouse') {
+      // Faro costero con luz brillante
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(g.x + 18, g.y + 32, 38, g.h - 32);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(g.x + 18, g.y + 52, 38, 18);
+      ctx.fillRect(g.x + 18, g.y + 92, 38, 18);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(g.x + 12, g.y + 24, 50, 10);
+      const beamAlpha = 0.3 + Math.sin(Date.now() / 250) * 0.15;
+      ctx.fillStyle = `rgba(253, 224, 71, ${beamAlpha})`;
+      ctx.beginPath();
+      ctx.moveTo(g.x + 37, g.y + 18);
+      ctx.lineTo(g.x - 45, g.y + 4);
+      ctx.lineTo(g.x - 45, g.y + 38);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(g.x + 37, g.y + 18, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 12px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(this.isGradeOne ? 'FARO META' : 'Faro Meta', g.x + g.w / 2, g.y - 2);
 
     } else {
       // Plataforma con bandera (Nivel 1)
@@ -2259,6 +3088,187 @@ class BityPlatformerGame {
         // Lente roja de observación
         ctx.fillStyle = '#ef4444';
         ctx.fillRect(18, 15, 6, 4);
+
+        ctx.restore();
+
+      } else if (en.type === 'wolf') {
+        // Perro / lobo del bosque con patas animadas, orejas y cola
+        ctx.save();
+        ctx.translate(en.x, en.y);
+        if (en.facing === 'left') {
+          ctx.scale(-1, 1);
+          ctx.translate(-en.w, 0);
+        }
+
+        const isPaused = en.pauseTimer && en.pauseTimer > 0;
+        const step = isPaused ? 0 : Math.sin(en.stepPhase || 0) * 4;
+
+        // Cola
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(4, 18);
+        ctx.lineTo(-4, 12 + (isPaused ? Math.sin(Date.now() / 120) * 3 : 0));
+        ctx.stroke();
+
+        // Patas animadas
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(8 + step, 24, 5, 10);
+        ctx.fillRect(15 - step, 24, 5, 10);
+        ctx.fillRect(27 + step, 24, 5, 10);
+        ctx.fillRect(34 - step, 24, 5, 10);
+
+        // Cuerpo
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath();
+        ctx.roundRect(4, 12, 32, 15, 6);
+        ctx.fill();
+
+        // Cabeza, orejas y hocico
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.roundRect(28, 6, 16, 14, 5);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(30, 7);
+        ctx.lineTo(33, 0);
+        ctx.lineTo(36, 7);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(42, 12, 4, 4);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(36, 10, 3, 3);
+
+        ctx.restore();
+
+      } else if (en.type === 'bat') {
+        // Murciélago con alas batiendo en lo alto del bosque
+        ctx.save();
+        ctx.translate(en.x + en.w / 2, en.y + en.h / 2);
+        const flap = Math.sin(en.wingPhase || 0) * 11;
+
+        // Alas oscuras articuladas
+        ctx.fillStyle = '#3b0764';
+        ctx.beginPath();
+        ctx.moveTo(-4, 0);
+        ctx.quadraticCurveTo(-16, -16 + flap, -22, 4 + flap * 0.5);
+        ctx.lineTo(-6, 5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(4, 0);
+        ctx.quadraticCurveTo(16, -16 + flap, 22, 4 + flap * 0.5);
+        ctx.lineTo(6, 5);
+        ctx.closePath();
+        ctx.fill();
+
+        // Cuerpo y ojos brillantes
+        ctx.fillStyle = '#1e1b4b';
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 7, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-4, -2, 2.5, 2.5);
+        ctx.fillRect(1.5, -2, 2.5, 2.5);
+
+        ctx.restore();
+
+      } else if (en.type === 'crab') {
+        // Cangrejo caminando en la arena con tenazas móviles
+        ctx.save();
+        ctx.translate(en.x + en.w / 2, en.y + en.h / 2);
+        const clawLift = Math.sin(en.clawPhase || 0) * 4;
+
+        // Patas
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 2.5;
+        for (let lx = -13; lx <= 13; lx += 8) {
+          ctx.beginPath();
+          ctx.moveTo(lx, 4);
+          ctx.lineTo(lx + (lx < 0 ? -5 : 5), 14);
+          ctx.stroke();
+        }
+        // Tenazas arriba
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(-15, -6 + clawLift, 6, 0, Math.PI * 2);
+        ctx.arc(15, -6 - clawLift, 6, 0, Math.PI * 2);
+        ctx.fill();
+        // Caparazón rojo
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 15, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Ojos saltones
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-5, -9, 3.5, 0, Math.PI * 2);
+        ctx.arc(5, -9, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-6, -10, 2, 2);
+        ctx.fillRect(4, -10, 2, 2);
+
+        ctx.restore();
+
+      } else if (en.type === 'turtle') {
+        // Tortuga marina caminando por la arena
+        ctx.save();
+        ctx.translate(en.x, en.y);
+        if (en.facing === 'left') {
+          ctx.scale(-1, 1);
+          ctx.translate(-en.w, 0);
+        }
+        const flipper = Math.sin(en.stepPhase || 0) * 3;
+        // Aletas/patas
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(8 + flipper, 22, 8, 9);
+        ctx.fillRect(26 - flipper, 22, 8, 9);
+        // Cabeza verde
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.roundRect(33, 12, 12, 10, 5);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(40, 15, 2.5, 2.5);
+        // Caparazón con patrón
+        ctx.fillStyle = '#854d0e';
+        ctx.beginPath();
+        ctx.arc(20, 23, 17, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#ca8a04';
+        ctx.beginPath();
+        ctx.arc(20, 15, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+      } else if (en.type === 'seagull') {
+        // Gaviota volando con alas animadas
+        ctx.save();
+        ctx.translate(en.x + en.w / 2, en.y + en.h / 2);
+        if (en.facing === 'left') ctx.scale(-1, 1);
+        const flap = Math.sin(en.wingPhase || 0) * 10;
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-2, -2);
+        ctx.quadraticCurveTo(-12, -16 + flap, -19, -2 + flap * 0.6);
+        ctx.moveTo(2, -2);
+        ctx.quadraticCurveTo(10, -16 + flap, 17, -2 + flap * 0.6);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 14, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(12, 0, 7, 4);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(7, -1, 2.5, 2.5);
 
         ctx.restore();
       }
@@ -2462,6 +3472,8 @@ class BityPlatformerGame {
         <span class="step-dot ${this.currentLevelIndex === 1 ? 'active' : (this.completedLevels.includes(1) ? 'done' : '')}">1</span>
         <span class="step-dot ${this.currentLevelIndex === 2 ? 'active' : (this.completedLevels.includes(2) ? 'done' : (this.unlockedLevel >= 2 ? 'unlocked' : 'locked'))}">2</span>
         <span class="step-dot ${this.currentLevelIndex === 3 ? 'active' : (this.completedLevels.includes(3) ? 'done' : (this.unlockedLevel >= 3 ? 'unlocked' : 'locked'))}">3</span>
+        <span class="step-dot ${this.currentLevelIndex === 4 ? 'active' : (this.completedLevels.includes(4) ? 'done' : 'unlocked')}" title="El Bosque Misterioso">4</span>
+        <span class="step-dot ${this.currentLevelIndex === 5 ? 'active' : (this.completedLevels.includes(5) ? 'done' : 'unlocked')}" title="Aventura en la Playa">5</span>
       `;
     }
 
@@ -2471,17 +3483,27 @@ class BityPlatformerGame {
     const bAlgo = document.getElementById('badge-obj-algo');
     const bBattery = document.getElementById('badge-obj-battery');
 
-    if (bFlower) bFlower.className = this.questionsAnswered.flower ? 'plat-badge-done' : 'plat-badge-pending';
-    if (bMushroom) bMushroom.className = this.questionsAnswered.mushroom ? 'plat-badge-done' : 'plat-badge-pending';
+    if (bFlower) {
+      bFlower.textContent = this.currentLevelIndex === 4 ? '🍄' : (this.currentLevelIndex === 5 ? '🌟' : '🌸');
+      bFlower.className = this.questionsAnswered.flower ? 'plat-badge-done' : 'plat-badge-pending';
+    }
+    if (bMushroom) {
+      bMushroom.textContent = this.currentLevelIndex === 5 ? '🪨' : '🍄';
+      bMushroom.className = this.questionsAnswered.mushroom ? 'plat-badge-done' : 'plat-badge-pending';
+    }
     if (bAlgo) {
       if (this.currentLevelIndex >= 2) {
         bAlgo.style.display = 'inline-flex';
+        bAlgo.textContent = this.currentLevelIndex === 4 ? '🍄' : (this.currentLevelIndex === 5 ? '🧭' : '🧩');
         bAlgo.className = this.questionsAnswered.mushroom2 ? 'plat-badge-done' : 'plat-badge-pending';
       } else {
         bAlgo.style.display = 'none';
       }
     }
-    if (bBattery) bBattery.className = this.questionsAnswered.math ? 'plat-badge-done' : 'plat-badge-pending';
+    if (bBattery) {
+      bBattery.textContent = this.currentLevelIndex === 4 ? '🍄' : (this.currentLevelIndex === 5 ? '🐚' : '🔋');
+      bBattery.className = this.questionsAnswered.math ? 'plat-badge-done' : 'plat-badge-pending';
+    }
   }
 
   // ========================================================
@@ -2521,15 +3543,28 @@ class BityPlatformerGame {
       levelGoalDesc = this.isGradeOne
         ? '¡LA FÁBRICA MECÁNICA EXIGE MÁS ATENCIÓN! SUBITE A LAS PLATAFORMAS MÓVILES Y CUIDÁ TUS VIDAS.'
         : '¡Mayor desafío! Calculá tus saltos sobre las plataformas móviles y anticipá los movimientos de los drones.';
-    } else {
+    } else if (this.currentLevelIndex === 3) {
       levelGoalDesc = this.isGradeOne
         ? '¡EL DESAFÍO CUMBRE! RECORRÉ LAS 5 ZONAS DEL PLANETA BAJO LA TORMENTA CÓSMICA, ESQUIVÁ LOS CAMPOS ELÉCTRICOS Y DESPEGÁ EN SU NAVE.'
         : '¡Misión final! Recorré las 5 zonas del planeta bajo la tormenta cósmica, superá los campos eléctricos y despegá en la nave.';
+    } else if (this.currentLevelIndex === 4) {
+      levelGoalDesc = this.isGradeOne
+        ? '¡EXPLORÁ EL BOSQUE MISTERIOSO! ESQUIVÁ LOBOS Y MURCIÉLAGOS, Y TOCÁ LOS HONGOS ESPECIALES PARA RESPONDER SOBRE REPETICIONES EN 60 SEGUNDOS.'
+        : '¡Adentrate en el Bosque Misterioso! Esquivá los animales del bosque y tocá los hongos especiales para resolver desafíos de REPETICIONES antes de los 60 segundos.';
+    } else {
+      levelGoalDesc = this.isGradeOne
+        ? '¡AVENTURA EN LA PLAYA! CUIDADO CON LOS CANGREJOS, TORTUGAS Y GAVIOTAS. TOCÁ LAS ESTRELLAS Y CARACOLAS PARA RESPONDER SOBRE REPETICIONES.'
+        : '¡Disfrutá la Aventura en la Playa! Saltá entre islas y muelles esquivando animales costeros, y resolvé desafíos de REPETICIONES con 60 segundos de tiempo.';
     }
+
+    const briefingHeroIcon = this.currentLevelIndex === 5 ? '🏖️'
+      : (this.currentLevelIndex === 4 ? '🌲'
+      : (this.currentLevelIndex === 3 ? '🚀'
+      : (this.currentLevelIndex === 2 ? '🏭' : '🌿')));
 
     const html = `
       <div class="plat-briefing-card">
-        <div class="plat-briefing-icon">${this.currentLevelIndex === 3 ? '🚀' : (this.currentLevelIndex === 2 ? '🏭' : '🌿')} 🤖</div>
+        <div class="plat-briefing-icon">${briefingHeroIcon} 🤖</div>
         <h2 class="plat-modal-title">${title}</h2>
         <p class="plat-briefing-desc">${levelGoalDesc}</p>
 
@@ -2551,8 +3586,8 @@ class BityPlatformerGame {
           <div class="plat-rule-item">
             <span class="plat-rule-icon">🎯</span>
             <div>
-              <strong>${this.isGradeOne ? 'PREGUNTAS VARIADAS' : 'Preguntas Dinámicas'}</strong>
-              <p>${this.isGradeOne ? 'RECOGÉ OBJETOS PARA RESPONDER EJERCICIOS.' : 'Banco aleatorio de preguntas según tu grado.'}</p>
+              <strong>${this.currentLevelIndex >= 4 ? (this.isGradeOne ? 'REPETICIONES (60S)' : 'Repeticiones (60s)') : (this.isGradeOne ? 'PREGUNTAS VARIADAS' : 'Preguntas Dinámicas')}</strong>
+              <p>${this.currentLevelIndex >= 4 ? (this.isGradeOne ? 'CADA OBJETO ESPECIAL DA 60 SEGUNDOS PARA RESPONDER.' : 'Cada desafío especial tiene un reloj de 60 segundos.') : (this.isGradeOne ? 'RECOGÉ OBJETOS PARA RESPONDER EJERCICIOS.' : 'Banco aleatorio de preguntas según tu grado.')}</p>
             </div>
           </div>
         </div>
@@ -2603,39 +3638,62 @@ class BityPlatformerGame {
         num: 1,
         name: this.isGradeOne ? 'NIVEL 1: EL VALLE DE LOS ROBOTS' : 'Nivel 1: El valle de los robots',
         icon: '🌿',
+        illustration: '🤖🌱🏁',
+        themeClass: 'theme-valley',
         desc: this.isGradeOne ? 'APRENDIZAJE Y FAMILIARIZACIÓN' : 'Aprendizaje y familiarización inicial'
       },
       {
         num: 2,
         name: this.isGradeOne ? 'NIVEL 2: LA FÁBRICA MECÁNICA' : 'Nivel 2: La fábrica mecánica',
         icon: '🏭',
+        illustration: '⚙️🔧🚪',
+        themeClass: 'theme-factory',
         desc: this.isGradeOne ? 'PLATAFORMAS MÓVILES Y MÁS ENEMIGOS' : 'Plataformas móviles y desafíos industriales'
       },
       {
         num: 3,
         name: this.isGradeOne ? 'NIVEL 3: EL PLANETA DE BITY' : 'Nivel 3: El planeta de Bity',
         icon: '🚀',
+        illustration: '⚡🪐🚀',
+        themeClass: 'theme-planet',
         desc: this.isGradeOne ? 'DESAFÍO FINAL Y NAVE ESPACIAL' : 'Desafío final con precisión y nave estelar'
+      },
+      {
+        num: 4,
+        name: this.isGradeOne ? 'EL BOSQUE MISTERIOSO' : 'El Bosque Misterioso',
+        icon: '🌲',
+        illustration: '🌲🐺🦇🍄',
+        themeClass: 'theme-forest',
+        desc: this.isGradeOne ? 'HONGOS MÁGICOS, LOBOS, MURCIÉLAGOS Y REPETICIONES (60S)' : 'Senderos arbolados, animales animados y hongos con retos de Repeticiones'
+      },
+      {
+        num: 5,
+        name: this.isGradeOne ? 'AVENTURA EN LA PLAYA' : 'Aventura en la Playa',
+        icon: '🏖️',
+        illustration: '🌴🦀🐢🐚',
+        themeClass: 'theme-beach',
+        desc: this.isGradeOne ? 'MAR CON OLAS, CANGREJOS, TORTUGAS Y REPETICIONES (60S)' : 'Islas soleadas, cangrejos, tortugas, gaviotas y desafíos de Repeticiones'
       }
     ];
 
     let cardsHtml = '';
     for (const lvl of levelsInfo) {
-      const isUnlocked = lvl.num <= this.unlockedLevel;
+      const isUnlocked = lvl.num >= 4 ? true : lvl.num <= this.unlockedLevel;
       const isCompleted = this.completedLevels.includes(lvl.num);
       const isCurrent = lvl.num === this.currentLevelIndex;
 
-      let badgeText = isCompleted ? '⭐ COMPLETADO' : (isUnlocked ? '🟢 DESBLOQUEADO' : '🔒 BLOQUEADO');
+      let badgeText = isCompleted ? '⭐ COMPLETADO' : (isUnlocked ? '🟢 DISPONIBLE' : '🔒 BLOQUEADO');
       if (!this.isGradeOne) {
-        badgeText = isCompleted ? '⭐ Completado' : (isUnlocked ? '🟢 Desbloqueado' : '🔒 Bloqueado');
+        badgeText = isCompleted ? '⭐ Completado' : (isUnlocked ? '🟢 Disponible' : '🔒 Bloqueado');
       }
 
       cardsHtml += `
-        <div class="plat-lvl-select-card ${isUnlocked ? 'unlocked' : 'locked'} ${isCurrent ? 'current' : ''}" data-lvl="${lvl.num}">
+        <div class="plat-lvl-select-card ${lvl.themeClass} ${isUnlocked ? 'unlocked' : 'locked'} ${isCurrent ? 'current' : ''}" data-lvl="${lvl.num}">
           <div class="plat-lvl-card-top">
             <span class="plat-lvl-icon">${lvl.icon}</span>
             <span class="plat-lvl-status-tag ${isUnlocked ? 'tag-unlocked' : 'tag-locked'}">${badgeText}</span>
           </div>
+          <div class="plat-lvl-illustration">${lvl.illustration}</div>
           <h4 class="plat-lvl-title">${lvl.name}</h4>
           <p class="plat-lvl-desc">${lvl.desc}</p>
           <button type="button" class="btn-plat-play-lvl" ${isUnlocked ? '' : 'disabled'}>
@@ -2648,7 +3706,7 @@ class BityPlatformerGame {
     const html = `
       <div class="plat-levels-modal-card">
         <h2 class="plat-modal-title">${modalTitle}</h2>
-        <p class="plat-briefing-desc">${this.isGradeOne ? 'COMPLETÁ CADA NIVEL PARA DESBLOQUEAR EL SIGUIENTE:' : 'Completá cada nivel para desbloquear el siguiente:'}</p>
+        <p class="plat-briefing-desc">${this.isGradeOne ? 'ELEGÍ UN ESCENARIO PARA JUGAR CON BITY:' : 'Elegí un escenario para explorar con Bity (Bosque y Playa disponibles desde el inicio):'}</p>
 
         <div class="plat-lvl-grid">
           ${cardsHtml}
@@ -2666,7 +3724,7 @@ class BityPlatformerGame {
     cards.forEach(card => {
       card.onclick = () => {
         const lvlNum = parseInt(card.getAttribute('data-lvl'));
-        if (lvlNum && lvlNum <= this.unlockedLevel) {
+        if (lvlNum && (lvlNum >= 4 || lvlNum <= this.unlockedLevel)) {
           this.switchLevel(lvlNum);
         }
       };
@@ -2711,22 +3769,50 @@ class BityPlatformerGame {
       explanation: 'Una instrucción le indica a la computadora qué acción específica realizar.'
     };
 
+    const timedSeconds = (typeof item === 'object' && item.timedSeconds) ? item.timedSeconds : 0;
+
     const badgeIcon = (typeof item === 'object' && item.icon)
       ? item.icon
       : (q.category === 'algoritmos' ? '🧩' : (q.category === 'programacion' ? '🍄' : '🌸'));
 
-    const catLabel = q.category === 'algoritmos'
-      ? (this.isGradeOne ? 'ALGORITMOS' : 'Algoritmos')
-      : (q.category === 'programacion'
-        ? (this.isGradeOne ? 'PROGRAMACIÓN' : 'Programación')
-        : (this.isGradeOne ? 'INSTRUCCIONES' : 'Instrucciones'));
+    const isRepeticionesCat = q.category === 'repeticiones_bosque' || q.category === 'repeticiones_playa';
+    const catLabel = isRepeticionesCat
+      ? (this.isGradeOne ? 'REPETICIONES' : 'Repeticiones')
+      : (q.category === 'algoritmos'
+        ? (this.isGradeOne ? 'ALGORITMOS' : 'Algoritmos')
+        : (q.category === 'programacion'
+          ? (this.isGradeOne ? 'PROGRAMACIÓN' : 'Programación')
+          : (this.isGradeOne ? 'INSTRUCCIONES' : 'Instrucciones')));
+
+    const codeBlockHtml = q.codeSnippet
+      ? `<pre class="plat-q-code">${q.codeSnippet.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>`
+      : '';
+
+    const timerHeaderHtml = timedSeconds > 0
+      ? `
+          <div class="plat-math-countdown-wrap">
+            <span class="plat-math-timer-icon">⏳</span>
+            <span id="plat-math-timer-digits" class="plat-math-timer-digits">${timedSeconds}s</span>
+          </div>
+        `
+      : `<span style="font-size:0.85rem; color:#94a3b8;">${this.isGradeOne ? `NIVEL ${this.currentLevelIndex}` : `Nivel ${this.currentLevelIndex}`}</span>`;
+
+    const timerBarHtml = timedSeconds > 0
+      ? `
+        <div class="plat-math-progress-track">
+          <div id="plat-math-progress-bar" class="plat-math-progress-bar"></div>
+        </div>
+      `
+      : '';
 
     const html = `
-      <div class="plat-question-card">
+      <div class="plat-question-card ${timedSeconds > 0 ? 'plat-timed-rep-card' : ''}">
         <div class="plat-q-header">
           <span class="plat-q-badge">${badgeIcon} ${catLabel} · ${this.isGradeOne ? `GRADO ${this.grade}` : `${this.grade}.° Grado`}</span>
-          <span style="font-size:0.85rem; color:#94a3b8;">${this.isGradeOne ? `NIVEL ${this.currentLevelIndex}` : `Nivel ${this.currentLevelIndex}`}</span>
+          ${timerHeaderHtml}
         </div>
+        ${timerBarHtml}
+        ${codeBlockHtml}
         <p class="plat-q-enunciado">${q.question}</p>
 
         <div class="plat-q-options">
@@ -2741,6 +3827,11 @@ class BityPlatformerGame {
     `;
 
     this.showModal(html);
+    if (timedSeconds > 0) {
+      this.startMathTimer(timedSeconds);
+    } else {
+      this.activeQuestionResolved = false;
+    }
     this.bindQuestionButtons(item, q);
   }
 
@@ -2814,13 +3905,16 @@ class BityPlatformerGame {
     const itemId = (typeof item === 'object') ? item.id : item;
     const itemType = (typeof item === 'object') ? item.type : item;
     const itemCat = (typeof item === 'object') ? item.cat : (qObj ? qObj.category : item);
+    const hasTimer = itemType === 'battery' || itemCat === 'matematica' || (typeof item === 'object' && item.timedSeconds > 0);
 
     btns.forEach((btn) => {
       btn.onclick = () => {
+        if (this.activeQuestionResolved) return;
+        this.activeQuestionResolved = true;
         btns.forEach(b => b.disabled = true);
         const isCorrect = btn.getAttribute('data-correct') === 'true';
 
-        if (itemType === 'battery' || itemCat === 'matematica') {
+        if (hasTimer) {
           this.stopMathTimer();
         }
 
@@ -2835,17 +3929,19 @@ class BityPlatformerGame {
 
           this.score += 20;
           this.updateHud();
+          this.createSparkles(this.player.x + this.player.w / 2, this.player.y, '#facc15', 22);
 
           if (feedbackBox) {
+            const bityBadge = typeof getByteAvatarSvg === 'function'
+              ? `<span class="plat-q-bity-celebrate">${getByteAvatarSvg('happy')}</span>`
+              : '<span class="plat-q-bity-celebrate">🤖🎉</span>';
             feedbackBox.className = 'plat-q-feedback feedback-correct';
-            feedbackBox.innerHTML = this.isGradeOne
-              ? `🎉 ¡CORRECTO! ${qObj && qObj.explanation ? qObj.explanation : ''}`
-              : `🎉 ¡Correcto! ${qObj && qObj.explanation ? qObj.explanation : ''}`;
+            feedbackBox.innerHTML = `${bityBadge}<span>${this.isGradeOne ? '🎉 ¡EXCELENTE! BITY CELEBRA: ' : '🎉 ¡Correcto! ¡Bity celebra! '}${qObj && qObj.explanation ? qObj.explanation : ''}</span>`;
           }
 
           setTimeout(() => {
             this.hideModal();
-          }, 1100);
+          }, 1250);
 
         } else {
           btn.classList.add('opt-wrong');
@@ -2861,7 +3957,7 @@ class BityPlatformerGame {
           setTimeout(() => {
             this.hideModal();
             this.takeDamage('wrong_answer');
-          }, 1400);
+          }, 1500);
         }
       };
     });
@@ -2969,7 +4065,7 @@ class BityPlatformerGame {
         };
       }
 
-    } else {
+    } else if (this.currentLevelIndex === 3) {
       // ----------------------------------------------------
       // VICTORIA FINAL DE LA CAMPAÑA (Nivel 3 completado - PANTALLA DE REFLEXIÓN)
       // ----------------------------------------------------
@@ -3063,6 +4159,98 @@ class BityPlatformerGame {
           this.switchLevel(1);
         };
       }
+
+    } else {
+      // ----------------------------------------------------
+      // VICTORIA DE NIVELES TEMÁTICOS NUEVOS (Nivel 4 Bosque / Nivel 5 Playa)
+      // ----------------------------------------------------
+      const isForest = this.currentLevelIndex === 4;
+      const heroIcons = isForest ? '🌲 🍄 🏆' : '🏖️ 🦀 🏆';
+      const title = isForest
+        ? (this.isGradeOne ? '🎉 ¡BOSQUE MISTERIOSO SUPERADO!' : '🎉 ¡Bosque Misterioso Superado!')
+        : (this.isGradeOne ? '🎉 ¡AVENTURA EN LA PLAYA SUPERADA!' : '🎉 ¡Aventura en la Playa Superada!');
+      const msg = isForest
+        ? (this.isGradeOne ? '¡GENIAL! RECORRISTE EL BOSQUE Y DOMINASTE REPETICIONES. ¿PROBÁS LA PLAYA?' : '¡Excelente recorrido! Superaste los desafíos del bosque. Ahora podés explorar Aventura en la Playa.')
+        : (this.isGradeOne ? '¡INCREÍBLE! LLEGASTE AL FARO DE LA PLAYA CON BITY.' : '¡Increíble trabajo! Llegaste al faro de la playa resolviendo los retos de Repeticiones.');
+
+      const html = `
+        <div class="plat-victory-card plat-campaign-victory-card">
+          <div class="plat-victory-icon">${heroIcons}</div>
+          <h2 class="plat-modal-title plat-title-victory">${title}</h2>
+          <p class="plat-victory-desc">${msg}</p>
+
+          <div class="plat-stats-grid">
+            <div class="plat-stat-box">
+              <span class="plat-stat-icon">⏱️</span>
+              <span class="plat-stat-val">${timeFormatted}</span>
+              <span class="plat-stat-label">${this.isGradeOne ? 'TIEMPO' : 'Tiempo'}</span>
+            </div>
+            <div class="plat-stat-box">
+              <span class="plat-stat-icon">❤️</span>
+              <span class="plat-stat-val">${this.lives} / 3</span>
+              <span class="plat-stat-label">${this.isGradeOne ? 'VIDAS' : 'Vidas'}</span>
+            </div>
+            <div class="plat-stat-box">
+              <span class="plat-stat-icon">🎯</span>
+              <span class="plat-stat-val">${answeredCount} / 4</span>
+              <span class="plat-stat-label">${this.isGradeOne ? 'DESAFÍOS' : 'Desafíos'}</span>
+            </div>
+            <div class="plat-stat-box">
+              <span class="plat-stat-icon">⭐</span>
+              <span class="plat-stat-val">${this.score} pts</span>
+              <span class="plat-stat-label">${this.isGradeOne ? 'PUNTAJE' : 'Puntaje'}</span>
+            </div>
+          </div>
+
+          <div class="plat-actions-row">
+            ${isForest ? `
+              <button type="button" class="btn-plat-finish" id="btn-next-level">
+                🏖️ ${this.isGradeOne ? 'JUGAR EN LA PLAYA' : 'Jugar Aventura en la Playa'}
+              </button>
+            ` : `
+              <button type="button" class="btn-plat-finish" id="btn-plat-complete-themed">
+                🏆 ${this.isGradeOne ? 'FINALIZAR AVENTURA' : 'Finalizar aventura'}
+              </button>
+            `}
+            <button type="button" class="btn-plat-replay" id="btn-victory-levels-menu">
+              🗺️ ${this.isGradeOne ? 'VER NIVELES' : 'Ver niveles'}
+            </button>
+            <button type="button" class="btn-plat-start" id="btn-victory-replay-lvl" style="background:#334155;">
+              🔄 ${this.isGradeOne ? 'REPETIR' : 'Repetir'}
+            </button>
+          </div>
+        </div>
+      `;
+
+      this.showModal(html);
+
+      const btnNext = document.getElementById('btn-next-level');
+      if (btnNext) {
+        btnNext.onclick = () => this.switchLevel(5);
+      }
+
+      const btnFinishThemed = document.getElementById('btn-plat-complete-themed');
+      if (btnFinishThemed) {
+        btnFinishThemed.onclick = () => {
+          this.destroy();
+          this.onComplete({
+            score: this.score,
+            level: this.currentLevelIndex,
+            timeUsed: timeUsedSeconds,
+            livesRemaining: this.lives
+          });
+        };
+      }
+
+      const btnMenu = document.getElementById('btn-victory-levels-menu');
+      if (btnMenu) {
+        btnMenu.onclick = () => this.showLevelSelectModal();
+      }
+
+      const btnReplay = document.getElementById('btn-victory-replay-lvl');
+      if (btnReplay) {
+        btnReplay.onclick = () => this.restartGame();
+      }
     }
   }
 
@@ -3072,11 +4260,12 @@ class BityPlatformerGame {
     this.stopGlobalTimer();
     this.stopMathTimer();
 
+    const mins = Math.round(this.timeLimitSeconds / 60);
     let reasonText = '';
     if (reason === 'time_out') {
       reasonText = this.isGradeOne
-        ? '¡SE AGOTARON LOS 3 MINUTOS DEL NIVEL! DEBÉS RECORRER EL ESCENARIO MÁS RÁPIDO.'
-        : '¡Se agotaron los 3 minutos del nivel! Planificá más rápido tu recorrido.';
+        ? `¡SE AGOTARON LOS ${mins} MINUTOS DEL NIVEL! DEBÉS RECORRER EL ESCENARIO MÁS RÁPIDO.`
+        : `¡Se agotaron los ${mins} minutos del nivel! Planificá más rápido tu recorrido.`;
     } else {
       reasonText = this.isGradeOne
         ? '¡SE AGOTARON LAS TRES VIDAS! BITY NECESITA REPARAR SU SISTEMA Y VOLVER A PROBAR.'
@@ -3135,6 +4324,8 @@ class BityPlatformerGame {
     this.isGameOver = false;
     this.isVictory = false;
     this.isPausedForModal = false;
+    this.activeQuestionResolved = false;
+    this.stopMathTimer();
     this.isTakingOff = false;
     this.takeoffTimer = 0;
     this.shipOffsetY = 0;
@@ -3162,13 +4353,15 @@ class BityPlatformerGame {
 
     // Resetear posiciones iniciales de enemigos
     for (const en of this.enemies) {
-      if (en.type === 'ground') {
+      if (['ground', 'wolf', 'crab', 'turtle'].includes(en.type)) {
         en.x = en.minX + 20;
         en.dir = 1;
         en.facing = 'right';
-      } else if (en.type === 'drone') {
+        if (en.pauseTimer !== undefined) en.pauseTimer = 0;
+      } else if (['drone', 'bat', 'seagull'].includes(en.type)) {
         en.x = en.minX + 20;
         en.dir = 1;
+        if (en.facing) en.facing = 'right';
       }
     }
 

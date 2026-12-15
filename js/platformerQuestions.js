@@ -5303,6 +5303,308 @@ const BITY_QUESTION_BANK = [
   }
 ];
 
+// =========================================================================
+// BANCO PROGRESIVO DE REPETICIONES: EL BOSQUE MISTERIOSO vs AVENTURA EN LA PLAYA
+// Categorías independientes para garantizar variedad y sin superposiciones.
+// =========================================================================
+const BOSQUE_REPETICIONES_TEMPLATES = [
+  {
+    key: 'bosque_p1',
+    minGrade: 1,
+    difficulty: 'facil',
+    codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA',
+    question: '¿Qué hace este código?',
+    options: [
+      { text: 'Bity se mueve hacia la derecha tres veces.', isCorrect: true },
+      { text: 'Bity se mueve hacia arriba tres veces.', isCorrect: false },
+      { text: 'Bity se mueve hacia abajo tres veces.', isCorrect: false }
+    ],
+    explanation: 'REPETIR 3 VECES ejecuta MOVER HACIA LA DERECHA tres veces seguidas.'
+  },
+  {
+    key: 'bosque_p2',
+    minGrade: 1,
+    difficulty: 'facil',
+    codeSnippet: 'REPETIR 4 VECES:\n  - PINTAR ROJO\n  - MOVER HACIA LA DERECHA',
+    question: '¿Qué sucede cuando se ejecuta este código?',
+    options: [
+      { text: 'Bity pinta una casilla de rojo y avanza a la derecha cuatro veces.', isCorrect: true },
+      { text: 'Bity se mueve a la derecha cuatro veces y pinta solo la última casilla.', isCorrect: false },
+      { text: 'Bity pinta de negro cuatro casillas hacia arriba.', isCorrect: false }
+    ],
+    explanation: 'En cada vuelta del ciclo, Bity primero pinta de rojo la casilla actual y luego avanza hacia la derecha.'
+  },
+  {
+    key: 'bosque_p3',
+    minGrade: 1,
+    difficulty: 'medio',
+    codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA ABAJO\n  - MOVER HACIA LA DERECHA',
+    question: '¿Cuántas veces se ejecuta MOVER HACIA ABAJO?',
+    options: [
+      { text: '3 veces.', isCorrect: true },
+      { text: '1 vez.', isCorrect: false },
+      { text: '6 veces.', isCorrect: false }
+    ],
+    explanation: 'Todo bloque que está dentro de REPETIR 3 VECES se ejecuta 3 veces en orden.'
+  },
+  {
+    key: 'bosque_p4',
+    minGrade: 1,
+    difficulty: 'medio',
+    codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA\n\n→ CAMBIAR A:\nREPETIR 5 VECES:\n  - MOVER HACIA LA DERECHA',
+    question: '¿Qué sucedería si cambiamos REPETIR 3 VECES por REPETIR 5 VECES?',
+    options: [
+      { text: 'Bity avanzará 5 casillas hacia la derecha en lugar de 3.', isCorrect: true },
+      { text: 'Bity retrocederá 2 casillas hacia la izquierda.', isCorrect: false },
+      { text: 'Bity avanzará exactamente la misma distancia de 3 casillas.', isCorrect: false }
+    ],
+    explanation: 'El número del bloque REPETIR indica la cantidad exacta de repeticiones: al cambiar 3 por 5, avanza 5 veces.'
+  },
+  {
+    key: 'bosque_p5',
+    minGrade: 1,
+    difficulty: 'facil',
+    codeSnippet: 'REPETIR 2 VECES:\n  - MOVER HACIA ARRIBA\n  - AGARRAR OBSEQUIO',
+    question: 'Si hay un regalo arriba y otro más arriba, ¿cuántos regalos junta Bity?',
+    options: [
+      { text: '2 regalos.', isCorrect: true },
+      { text: '1 regalo.', isCorrect: false },
+      { text: '4 regalos.', isCorrect: false }
+    ],
+    explanation: 'El bloque se repite 2 veces y en cada vuelta sube una casilla y agarra un obsequio.'
+  },
+  {
+    key: 'bosque_p6',
+    minGrade: 1,
+    difficulty: 'medio',
+    codeSnippet: 'MOVER HACIA LA DERECHA\nREPETIR 4 VECES:\n  - PINTAR NEGRO\n  - MOVER HACIA ABAJO',
+    question: '¿Cuál instrucción se ejecuta una sola vez al principio?',
+    options: [
+      { text: 'MOVER HACIA LA DERECHA.', isCorrect: true },
+      { text: 'PINTAR NEGRO.', isCorrect: false },
+      { text: 'MOVER HACIA ABAJO.', isCorrect: false }
+    ],
+    explanation: 'MOVER HACIA LA DERECHA está fuera del bloque REPETIR, por eso se ejecuta 1 sola vez.'
+  },
+  {
+    key: 'bosque_p7',
+    minGrade: 2,
+    difficulty: 'avanzado',
+    codeSnippet: 'REPETIR 2 VECES:\n  - REPETIR 3 VECES:\n      - MOVER HACIA LA DERECHA\n  - MOVER HACIA ABAJO',
+    question: '¿Cuántas veces en total se mueve Bity hacia la derecha con esta repetición anidada?',
+    options: [
+      { text: '6 veces en total (2 × 3).', isCorrect: true },
+      { text: '5 veces en total (2 + 3).', isCorrect: false },
+      { text: '3 veces en total.', isCorrect: false }
+    ],
+    explanation: 'El ciclo exterior se ejecuta 2 veces y en cada vuelta ejecuta 3 pasos a la derecha: 2 × 3 = 6.'
+  },
+  {
+    key: 'bosque_p8',
+    minGrade: 1,
+    difficulty: 'avanzado',
+    codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA\n  - PINTAR ROJO\n  - MOVER HACIA ARRIBA\n  - PINTAR NEGRO',
+    question: '¿Qué patrón dibuja Bity en el bosque al ejecutar este código?',
+    options: [
+      { text: 'Una escalera subiendo que alterna rojo y negro.', isCorrect: true },
+      { text: 'Una línea recta vertical de color rojo.', isCorrect: false },
+      { text: 'Un cuadrado cerrado solo de color negro.', isCorrect: false }
+    ],
+    explanation: 'En cada repetición avanza a la derecha, pinta rojo, sube y pinta negro, formando 3 escalones alternados.'
+  },
+  {
+    key: 'bosque_p9',
+    minGrade: 3,
+    difficulty: 'avanzado',
+    codeSnippet: 'REPETIR 4 VECES:\n  - REPETIR 2 VECES:\n      - PINTAR ROJO\n      - MOVER HACIA LA DERECHA\n  - MOVER HACIA ABAJO',
+    question: '¿Cuántas casillas rojas habrá pintado Bity al finalizar?',
+    options: [
+      { text: '8 casillas rojas.', isCorrect: true },
+      { text: '4 casillas rojas.', isCorrect: false },
+      { text: '6 casillas rojas.', isCorrect: false }
+    ],
+    explanation: 'El ciclo interno pinta 2 casillas por fila, y el externo lo repite 4 filas: 4 × 2 = 8.'
+  },
+  {
+    key: 'bosque_p10',
+    minGrade: 1,
+    difficulty: 'avanzado',
+    codeSnippet: 'REPETIR 5 VECES:\n  - MOVER HACIA LA IZQUIERDA\nREPETIR 2 VECES:\n  - AGARRAR OBSEQUIO',
+    question: 'Si Bity está sobre un camino recto con un solo regalo al final, ¿qué ocurre al llegar?',
+    options: [
+      { text: 'Agarra el regalo una vez; en el segundo intento ya no queda ninguno.', isCorrect: true },
+      { text: 'El mismo regalo se duplica mágicamente dos veces.', isCorrect: false },
+      { text: 'Bity retrocede cinco casillas hacia la derecha.', isCorrect: false }
+    ],
+    explanation: 'Un obsequio solo puede recogerse una vez cuando Bity está sobre su casilla.'
+  }
+];
+
+const PLAYA_REPETICIONES_TEMPLATES = [
+  {
+    key: 'playa_p1',
+    minGrade: 1,
+    difficulty: 'facil',
+    codeSnippet: 'REPETIR 4 VECES:\n  - MOVER HACIA LA IZQUIERDA',
+    question: 'En la arena, ¿para qué sirve usar REPETIR 4 VECES en lugar de escribir cuatro veces la misma orden?',
+    options: [
+      { text: 'Para lograr el mismo movimiento con un programa más corto y ordenado.', isCorrect: true },
+      { text: 'Para hacer que Bity salte por encima del océano.', isCorrect: false },
+      { text: 'Para borrar todas las instrucciones anteriores.', isCorrect: false }
+    ],
+    explanation: 'El bloque REPETIR evita escribir varias veces la misma instrucción y vuelve el algoritmo más claro.'
+  },
+  {
+    key: 'playa_p2',
+    minGrade: 1,
+    difficulty: 'facil',
+    codeSnippet: 'REPETIR 5 VECES:\n  - PINTAR NEGRO\n  - MOVER HACIA LA DERECHA',
+    question: '¿Cuántas casillas de la playa quedan pintadas de negro?',
+    options: [
+      { text: '5 casillas.', isCorrect: true },
+      { text: '10 casillas.', isCorrect: false },
+      { text: '1 casilla.', isCorrect: false }
+    ],
+    explanation: 'Como el ciclo se repite 5 veces y pinta 1 casilla distinta en cada paso, quedan 5 casillas negras.'
+  },
+  {
+    key: 'playa_p3',
+    minGrade: 1,
+    difficulty: 'facil',
+    codeSnippet: 'REPETIR 0 VECES:\n  - MOVER HACIA LA DERECHA\nMOVER HACIA ARRIBA',
+    question: 'Si el bloque REPETIR tiene el número 0, ¿qué hace Bity?',
+    options: [
+      { text: 'No se mueve a la derecha y solo sube 1 casilla.', isCorrect: true },
+      { text: 'Se detiene para siempre por un error grave.', isCorrect: false },
+      { text: 'Se mueve hacia la derecha sin parar.', isCorrect: false }
+    ],
+    explanation: 'REPETIR 0 VECES no ejecuta su interior ni genera error; el programa sigue con la instrucción siguiente.'
+  },
+  {
+    key: 'playa_p4',
+    minGrade: 1,
+    difficulty: 'medio',
+    codeSnippet: 'REPETIR 3 VECES:\n  - MOVER HACIA LA DERECHA\n  - MOVER HACIA ABAJO\n  - PINTAR ROJO',
+    question: '¿En qué dirección avanza Bity con este ciclo en la orilla?',
+    options: [
+      { text: 'En diagonal descendente (derecha y abajo), pintando cada parada de rojo.', isCorrect: true },
+      { text: 'En línea recta hacia la izquierda.', isCorrect: false },
+      { text: 'Solo hacia arriba sin pintar ninguna casilla.', isCorrect: false }
+    ],
+    explanation: 'Combinar derecha y abajo dentro de REPETIR crea una escalera descendente hacia la derecha.'
+  },
+  {
+    key: 'playa_p5',
+    minGrade: 1,
+    difficulty: 'medio',
+    codeSnippet: 'MOVER HACIA LA DERECHA\nAGARRAR REGALO\nMOVER HACIA LA DERECHA\nAGARRAR REGALO\nMOVER HACIA LA DERECHA\nAGARRAR REGALO',
+    question: '¿Cómo podés resumir este algoritmo usando el bloque REPETIR?',
+    options: [
+      { text: 'REPETIR 3 VECES: MOVER HACIA LA DERECHA y AGARRAR REGALO.', isCorrect: true },
+      { text: 'REPETIR 6 VECES: MOVER HACIA ARRIBA.', isCorrect: false },
+      { text: 'REPETIR 2 VECES: PINTAR ROJO y AGARRAR REGALO.', isCorrect: false }
+    ],
+    explanation: 'El par (MOVER HACIA LA DERECHA + AGARRAR REGALO) se repite exactamente 3 veces.'
+  },
+  {
+    key: 'playa_p6',
+    minGrade: 1,
+    difficulty: 'medio',
+    codeSnippet: 'REPETIR 4 VECES:\n  - MOVER HACIA LA DERECHA\n  - PINTAR ROJO\n  - PINTAR NEGRO',
+    question: 'Si Bity ejecuta PINTAR ROJO y enseguida PINTAR NEGRO en la misma casilla, ¿de qué color queda?',
+    options: [
+      { text: 'De color negro, porque fue la última pintura aplicada.', isCorrect: true },
+      { text: 'De color rojo para siempre.', isCorrect: false },
+      { text: 'Sin color, vuelve a ser arena.', isCorrect: false }
+    ],
+    explanation: 'Al volver a pintar una casilla, permanece el color de la última instrucción de pintura ejecutada.'
+  },
+  {
+    key: 'playa_p7',
+    minGrade: 2,
+    difficulty: 'avanzado',
+    codeSnippet: 'REPETIR 3 VECES:\n  - REPETIR 2 VECES:\n      - MOVER HACIA ARRIBA\n  - MOVER HACIA LA DERECHA',
+    question: '¿Cuántos pasos hacia ARRIBA y cuántos hacia la DERECHA da Bity en total?',
+    options: [
+      { text: '6 pasos hacia arriba y 3 pasos hacia la derecha.', isCorrect: true },
+      { text: '3 pasos hacia arriba y 6 pasos hacia la derecha.', isCorrect: false },
+      { text: '2 pasos hacia arriba y 1 paso hacia la derecha.', isCorrect: false }
+    ],
+    explanation: 'En cada una de las 3 vueltas externas sube 2 veces (3 × 2 = 6) y va 1 vez a la derecha (3 × 1 = 3).'
+  },
+  {
+    key: 'playa_p8',
+    minGrade: 1,
+    difficulty: 'avanzado',
+    codeSnippet: 'REPETIR 2 VECES:\n  - MOVER HACIA LA DERECHA\n  - PINTAR NEGRO\nREPETIR 2 VECES:\n  - MOVER HACIA ABAJO\n  - PINTAR ROJO',
+    question: '¿Cuántas casillas pintadas quedan en total cuando termina todo el programa?',
+    options: [
+      { text: '4 casillas: 2 negras y 2 rojas.', isCorrect: true },
+      { text: '2 casillas: 1 negra y 1 roja.', isCorrect: false },
+      { text: '8 casillas todas rojas.', isCorrect: false }
+    ],
+    explanation: 'El primer ciclo pinta 2 casillas de negro y el segundo ciclo pinta 2 casillas de rojo (2 + 2 = 4).'
+  },
+  {
+    key: 'playa_p9',
+    minGrade: 3,
+    difficulty: 'avanzado',
+    codeSnippet: 'REPETIR 3 VECES:\n  - REPETIR 3 VECES:\n      - MOVER HACIA LA DERECHA\n      - PINTAR NEGRO\n  - MOVER HACIA ABAJO',
+    question: 'Con esta repetición anidada en la playa, ¿cuántas veces en total se ejecuta MOVER HACIA ABAJO?',
+    options: [
+      { text: '3 veces, una al final de cada fila.', isCorrect: true },
+      { text: '9 veces, una después de cada paso a la derecha.', isCorrect: false },
+      { text: '6 veces en total.', isCorrect: false }
+    ],
+    explanation: 'MOVER HACIA ABAJO está en el ciclo exterior (3 vueltas), por eso solo corre 3 veces.'
+  },
+  {
+    key: 'playa_p10',
+    minGrade: 1,
+    difficulty: 'avanzado',
+    codeSnippet: 'REPETIR 4 VECES:\n  - MOVER HACIA ARRIBA\n  - MOVER HACIA LA DERECHA\n  - MOVER HACIA ABAJO\n  - MOVER HACIA LA IZQUIERDA',
+    question: 'Si Bity completa una vuelta entera (arriba, derecha, abajo, izquierda), ¿dónde queda después de repetirlo 4 veces?',
+    options: [
+      { text: 'En la misma casilla donde comenzó.', isCorrect: true },
+      { text: 'Cuatro casillas más a la derecha.', isCorrect: false },
+      { text: 'Cuatro casillas más arriba.', isCorrect: false }
+    ],
+    explanation: 'Cada vuelta recorre un cuadrado cerrado de 1×1 y regresa al punto de inicio, aunque lo repita 4 veces.'
+  }
+];
+
+(function appendBosqueYPlayaQuestions() {
+  for (let grade = 1; grade <= 5; grade++) {
+    BOSQUE_REPETICIONES_TEMPLATES.forEach((tpl, idx) => {
+      if (grade < tpl.minGrade && grade === 1 && idx === 8) return;
+      BITY_QUESTION_BANK.push({
+        id: `g${grade}_repeticiones_bosque_${tpl.key}`,
+        grade,
+        category: 'repeticiones_bosque',
+        difficulty: grade <= 2 && tpl.minGrade > grade ? 'avanzado' : tpl.difficulty,
+        codeSnippet: tpl.codeSnippet,
+        question: tpl.question,
+        options: tpl.options.map(o => ({ ...o })),
+        explanation: tpl.explanation
+      });
+    });
+
+    PLAYA_REPETICIONES_TEMPLATES.forEach((tpl, idx) => {
+      if (grade < tpl.minGrade && grade === 1 && idx === 8) return;
+      BITY_QUESTION_BANK.push({
+        id: `g${grade}_repeticiones_playa_${tpl.key}`,
+        grade,
+        category: 'repeticiones_playa',
+        difficulty: grade <= 2 && tpl.minGrade > grade ? 'avanzado' : tpl.difficulty,
+        codeSnippet: tpl.codeSnippet,
+        question: tpl.question,
+        options: tpl.options.map(o => ({ ...o })),
+        explanation: tpl.explanation
+      });
+    });
+  }
+})();
+
 class BityQuestionManager {
   constructor() {
     this.history = [];
@@ -5426,11 +5728,12 @@ class BityQuestionManager {
   /**
    * Obtiene una pregunta aleatoria no repetida recientemente para el grado y categoría especificados.
    * @param {number} grade - Grado escolar (1 a 5)
-   * @param {string} category - Categoría ('instrucciones', 'programacion', 'algoritmos', 'matematica')
-   * @param {number} level - Nivel del juego (1, 2, 3)
+   * @param {string} category - Categoría ('instrucciones', 'programacion', 'algoritmos', 'matematica', 'repeticiones_bosque', 'repeticiones_playa')
+   * @param {number} level - Nivel del juego (1 a 5)
+   * @param {string|null} preferredDifficulty - Dificultad preferida opcional ('facil', 'medio', 'avanzado')
    * @returns {Object} Pregunta con opciones formateadas y desordenadas aleatoriamente
    */
-  getQuestion(grade = 1, category = 'instrucciones', level = 1) {
+  getQuestion(grade = 1, category = 'instrucciones', level = 1, preferredDifficulty = null) {
     const targetGrade = parseInt(grade) || 1;
     const isGradeOne = targetGrade === 1;
 
@@ -5438,7 +5741,7 @@ class BityQuestionManager {
     const catNorm = category === 'programming' ? 'programacion' : (category === 'math' ? 'matematica' : category);
 
     // 1. Filtrar preguntas que coincidan con grado y categoría
-    const pool = BITY_QUESTION_BANK.filter(q => q.grade === targetGrade && q.category === catNorm);
+    let pool = BITY_QUESTION_BANK.filter(q => q.grade === targetGrade && q.category === catNorm);
 
     if (pool.length === 0) {
       if (catNorm === 'matematica') {
@@ -5447,30 +5750,44 @@ class BityQuestionManager {
       }
       const fallback = BITY_QUESTION_BANK.filter(q => q.category === catNorm);
       if (fallback.length === 0) return null;
-      return this._formatQuestion(fallback[0], isGradeOne);
+      pool = fallback;
     }
 
-    // 2. Filtrar preguntas que no estén en el historial reciente
-    let available = pool.filter(q => !this.history.includes(q.id));
+    // 2. Filtrar por dificultad preferida cuando se solicita progresión en el nivel
+    let scopedPool = pool;
+    if (preferredDifficulty) {
+      const diffMatches = pool.filter(q => q.difficulty === preferredDifficulty);
+      if (diffMatches.length > 0) {
+        scopedPool = diffMatches;
+      }
+    }
+
+    // 3. Filtrar preguntas que no estén en el historial reciente
+    let available = scopedPool.filter(q => !this.history.includes(q.id));
+
+    // Si se agotó el subconjunto por dificultad, intentar en todo el pool del grado/categoría antes de reiniciar
+    if (available.length === 0 && scopedPool !== pool) {
+      available = pool.filter(q => !this.history.includes(q.id));
+    }
 
     // Si se agotó el banco disponible en el historial, reiniciar el historial de esta categoría
     if (available.length === 0) {
       const lastId = this.history.filter(id => id.startsWith(`g${targetGrade}_${catNorm}`)).pop();
       this.history = this.history.filter(id => !id.startsWith(`g${targetGrade}_${catNorm}`) || id === lastId);
-      available = pool.filter(q => !this.history.includes(q.id));
-      if (available.length === 0) available = pool;
+      available = scopedPool.filter(q => !this.history.includes(q.id));
+      if (available.length === 0) available = scopedPool;
     }
 
-    // 3. Selección aleatoria entre las disponibles
+    // 4. Selección aleatoria entre las disponibles
     const selected = available[Math.floor(Math.random() * available.length)];
 
-    // 4. Registrar en el historial
+    // 5. Registrar en el historial
     this.history.push(selected.id);
     if (this.history.length > 50) {
       this.history.shift();
     }
 
-    // 5. Retornar copia formateada con opciones mezcladas
+    // 6. Retornar copia formateada con opciones mezcladas
     return this._formatQuestion(selected, isGradeOne);
   }
 
@@ -5497,6 +5814,9 @@ class BityQuestionManager {
     });
 
     const formattedQ = isGradeOne ? rawQ.question.toUpperCase() : rawQ.question;
+    const formattedCode = rawQ.codeSnippet
+      ? (isGradeOne ? rawQ.codeSnippet.toUpperCase() : rawQ.codeSnippet)
+      : null;
     const formattedExp = isGradeOne && rawQ.explanation ? rawQ.explanation.toUpperCase() : rawQ.explanation;
 
     return {
@@ -5504,6 +5824,7 @@ class BityQuestionManager {
       grade: rawQ.grade,
       category: rawQ.category,
       difficulty: rawQ.difficulty,
+      codeSnippet: formattedCode,
       question: formattedQ,
       options: formattedOptions,
       explanation: formattedExp
