@@ -769,86 +769,74 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    // Animación de bienvenida inicial (~2.4s, máximo una vez por sesión del navegador)
-    const launchWelcomeIntroAnimation = () => {
+    // Controla la salida suave de la pantalla de carga inicial montada desde frame 0 (>= 5.2s total, +2.7s vs ~2.5s)
+    const finishInitialLoadingSplash = () => {
       if (typeof document === 'undefined') return;
-      try {
-        if (sessionStorage.getItem('aguita_intro_shown_v1') === '1') return;
-        sessionStorage.setItem('aguita_intro_shown_v1', '1');
-      } catch (e) {}
+      const htmlEl = document.documentElement;
+      const overlay = document.getElementById('aguita-intro-overlay');
+      const isLoadingMode = htmlEl.classList.contains('aguita-boot-loading');
+
+      if (!isLoadingMode || !overlay) {
+        htmlEl.classList.remove('aguita-boot-loading');
+        htmlEl.classList.add('aguita-no-intro');
+        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        if (window.__aguitaBootFailSafe) {
+          clearTimeout(window.__aguitaBootFailSafe);
+          window.__aguitaBootFailSafe = null;
+        }
+        return;
+      }
 
       const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const existing = document.getElementById('aguita-intro-overlay');
-      if (existing) existing.remove();
-
-      const overlay = document.createElement('div');
-      overlay.id = 'aguita-intro-overlay';
-      overlay.className = 'aguita-intro-overlay';
-      overlay.setAttribute('role', 'status');
-      overlay.setAttribute('aria-label', 'Bienvenida a Agüita del Limay');
-
-      overlay.innerHTML = `
-        <div class="aguita-intro-stage">
-          <div class="aguita-intro-ring" aria-hidden="true">
-            <span class="aguita-intro-orbit-item orb-1">⬆️</span>
-            <span class="aguita-intro-orbit-item orb-2">REPETIR</span>
-            <span class="aguita-intro-orbit-item orb-3">{ }</span>
-            <span class="aguita-intro-orbit-item orb-4">⚙️</span>
-            <span class="aguita-intro-orbit-item orb-5">⭐</span>
-            <span class="aguita-intro-orbit-item orb-6">➡️</span>
-          </div>
-          <div class="aguita-intro-logo-wrap">
-            <img src="img/logo.png" alt="Logo Agüita del Limay" class="aguita-intro-logo-img"
-              onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-block';">
-            <span class="aguita-intro-logo-fallback" aria-hidden="true">🎓</span>
-          </div>
-          <div class="aguita-intro-bity" aria-hidden="true">
-            <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-              <line x1="50" y1="6" x2="50" y2="20" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
-              <circle cx="50" cy="6" r="5" fill="#fde047"/>
-              <rect x="20" y="20" width="60" height="52" rx="16" fill="#0284c7" stroke="#bae6fd" stroke-width="3"/>
-              <rect x="28" y="30" width="44" height="24" rx="8" fill="#0f172a"/>
-              <circle cx="40" cy="42" r="5" fill="#38bdf8"/>
-              <circle cx="60" cy="42" r="5" fill="#38bdf8"/>
-              <path d="M 41 61 Q 50 69 59 61" fill="none" stroke="#fde047" stroke-width="3.5" stroke-linecap="round"/>
-            </svg>
-          </div>
-        </div>
-        <div class="aguita-intro-caption">
-          <div class="aguita-intro-brand">Agüita del Limay · Informática Mágica</div>
-          <div class="aguita-intro-sub">¡Aprender, Programar y Crear!</div>
-        </div>
-      `;
+      const targetVisibleMs = reduced ? 750 : 4800; // +0.55s fade-out = ~5.35s total (>= 5s y +2.8s más que los 2.5s anteriores)
+      const startedAt = window.__aguitaBootStartedAt || Date.now();
+      const elapsed = Math.max(0, Date.now() - startedAt);
+      const waitMs = Math.max(0, targetVisibleMs - elapsed);
 
       let closed = false;
       const dismiss = () => {
         if (closed) return;
         closed = true;
-        overlay.classList.add('is-leaving');
-        setTimeout(() => {
-          if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
-        }, 460);
+        if (window.__aguitaBootFailSafe) {
+          clearTimeout(window.__aguitaBootFailSafe);
+          window.__aguitaBootFailSafe = null;
+        }
+        // Liberar el fondo debajo del overlay aún opaco para transición sin parpadeos
+        htmlEl.classList.remove('aguita-boot-loading');
+        if (window.magicSantaManager && typeof window.magicSantaManager.updateDecorationContext === 'function') {
+          window.magicSantaManager.updateDecorationContext();
+        }
+        const beginFade = () => {
+          overlay.classList.add('is-leaving');
+          setTimeout(() => {
+            htmlEl.classList.add('aguita-no-intro');
+            if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+          }, 560);
+        };
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => beginFade());
+        } else {
+          beginFade();
+        }
       };
 
-      overlay.addEventListener('click', dismiss);
-      document.body.appendChild(overlay);
-
-      const totalVisibleMs = reduced ? 600 : 2050;
-      setTimeout(dismiss, totalVisibleMs);
+      setTimeout(dismiss, waitMs);
     };
 
-    // Arranque inicial: comprobar ruta directa (#...), restaurar F5 o mostrar Inicio + Intro única
+    // Arranque inicial: comprobar ruta directa (#...), restaurar F5 o mostrar Inicio + pantalla de carga inicial
     const initialHashHandled = resolveRouteFromHash(window.location.hash, { replace: true, skipIfEmpty: true });
     if (initialHashHandled) {
       try { sessionStorage.setItem('aguita_intro_shown_v1', '1'); } catch (e) {}
+      finishInitialLoadingSplash();
     } else if (sessionRestored) {
       const activeEl = document.querySelector('.screen.active');
       const def = buildDefaultRouteForScreen(activeEl || screenHome);
       appSyncHistory(def.hash, def.state, { replace: true });
       try { sessionStorage.setItem('aguita_intro_shown_v1', '1'); } catch (e) {}
+      finishInitialLoadingSplash();
     } else {
       appSyncHistory('#inicio', { screenId: 'screen-home' }, { replace: true });
-      launchWelcomeIntroAnimation();
+      finishInitialLoadingSplash();
     }
     window.enforceWebAccessRestrictions = () => resolveRouteFromHash(window.location.hash, { replace: false, skipIfEmpty: true });
   }

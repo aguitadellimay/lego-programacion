@@ -4,7 +4,64 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Informática Mágica - ¡Aprender, Programar y Crear en Navidad!</title>
-  
+
+  <!-- Pantalla de carga inicial desde el primer instante (evita ver el Home antes del buffering) -->
+  <style id="aguita-boot-critical-css">
+    html.aguita-boot-loading,
+    html.aguita-boot-loading body {
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+      height: 100% !important;
+      background: #071524 !important;
+    }
+    html.aguita-boot-loading body > *:not(#aguita-intro-overlay) {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    html.aguita-no-intro #aguita-intro-overlay {
+      display: none !important;
+    }
+    html:not(.aguita-no-intro) #aguita-intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 42%, #15385c 0%, #071524 75%);
+      color: #ffffff;
+      font-family: 'Fredoka', 'Nunito', 'Segoe UI', system-ui, sans-serif;
+      text-align: center;
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        var h = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+        var hasDeepHash = Boolean(h && h !== 'inicio');
+        var alreadyShown = sessionStorage.getItem('aguita_intro_shown_v1') === '1';
+        var activeRestored = Boolean(sessionStorage.getItem('lego_active_screen'));
+        if (!alreadyShown && !hasDeepHash && !activeRestored) {
+          document.documentElement.classList.add('aguita-boot-loading');
+          window.__aguitaBootStartedAt = Date.now();
+          sessionStorage.setItem('aguita_intro_shown_v1', '1');
+          window.__aguitaBootFailSafe = setTimeout(function () {
+            document.documentElement.classList.remove('aguita-boot-loading');
+            document.documentElement.classList.add('aguita-no-intro');
+          }, 9000);
+        } else {
+          document.documentElement.classList.add('aguita-no-intro');
+        }
+      } catch (e) {
+        document.documentElement.classList.add('aguita-no-intro');
+      }
+    })();
+  </script>
+
   <!-- Estilos y fuentes -->
   <link rel="stylesheet" href="css/styles.css?v=20261121d">
   <link rel="stylesheet" href="css/minigame.css?v=20261121d">
@@ -12,7 +69,7 @@
   <link rel="stylesheet" href="css/bityblockly.css?v=20261121d">
   <link rel="stylesheet" href="css/algorithms.css?v=20261121d">
   <link rel="stylesheet" href="css/repeticiones.css?v=20261201a">
-  <link rel="stylesheet" href="css/christmas_theme.css?v=20261216c">
+  <link rel="stylesheet" href="css/christmas_theme.css?v=20261216d">
   <link rel="stylesheet" href="css/arenaBity.css?v=20261202a">
   <link rel="stylesheet" href="css/jovenesProgramadores.css?v=20261216c">
   
@@ -20,6 +77,40 @@
   <script src="https://unpkg.com/konva@9.3.16/konva.min.js"></script>
 </head>
 <body>
+
+  <!-- Pantalla de Carga / Bienvenida Inicial (presente desde frame 0 en sesión nueva) -->
+  <div id="aguita-intro-overlay" class="aguita-intro-overlay" role="status" aria-label="Cargando Agüita del Limay">
+    <div class="aguita-intro-stage">
+      <div class="aguita-intro-ring" aria-hidden="true">
+        <span class="aguita-intro-orbit-item orb-1">⬆️</span>
+        <span class="aguita-intro-orbit-item orb-2">REPETIR</span>
+        <span class="aguita-intro-orbit-item orb-3">{ }</span>
+        <span class="aguita-intro-orbit-item orb-4">⚙️</span>
+        <span class="aguita-intro-orbit-item orb-5">⭐</span>
+        <span class="aguita-intro-orbit-item orb-6">➡️</span>
+      </div>
+      <div class="aguita-intro-logo-wrap">
+        <img src="img/logo.png" alt="Logo Agüita del Limay" class="aguita-intro-logo-img"
+          onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-block';">
+        <span class="aguita-intro-logo-fallback" aria-hidden="true">🎓</span>
+      </div>
+      <div class="aguita-intro-bity" aria-hidden="true">
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <line x1="50" y1="6" x2="50" y2="20" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="50" cy="6" r="5" fill="#fde047"/>
+          <rect x="20" y="20" width="60" height="52" rx="16" fill="#0284c7" stroke="#bae6fd" stroke-width="3"/>
+          <rect x="28" y="30" width="44" height="24" rx="8" fill="#0f172a"/>
+          <circle cx="40" cy="42" r="5" fill="#38bdf8"/>
+          <circle cx="60" cy="42" r="5" fill="#38bdf8"/>
+          <path d="M 41 61 Q 50 69 59 61" fill="none" stroke="#fde047" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+    <div class="aguita-intro-caption">
+      <div class="aguita-intro-brand">Agüita del Limay · Informática Mágica</div>
+      <div class="aguita-intro-sub">Cargando aventura de programación...</div>
+    </div>
+  </div>
 
   <!-- Cabecera Principal con Logo Oficial de la Escuela -->
   <header class="app-header">
@@ -2324,6 +2415,6 @@
   <script src="js/arenaBity/arenaBityModule.js?v=20261202a"></script>
   <script src="js/jovenesProgramadoresData.js?v=20261216"></script>
   <script src="js/jovenesProgramadoresModule.js?v=20261216c"></script>
-  <script src="js/app.js?v=20261216c"></script>
+  <script src="js/app.js?v=20261216d"></script>
 </body>
 </html>

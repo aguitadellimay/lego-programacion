@@ -2586,23 +2586,22 @@ body {
 }
 
 /* --------------------------------------------------------
-   12. ANIMACIÓN DE BIENVENIDA INICIAL (~2.4s, 1 VEZ POR SESIÓN)
+   12. ANIMACIÓN DE BIENVENIDA INICIAL (~5.3s, DESDE FRAME 0, 1 VEZ POR SESIÓN)
    -------------------------------------------------------- */
 .aguita-intro-overlay {
   position: fixed;
   inset: 0;
-  z-index: 9500;
+  z-index: 99999;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: radial-gradient(circle at 50% 42%, rgba(21, 56, 92, 0.96) 0%, rgba(7, 21, 36, 0.97) 75%);
-  backdrop-filter: blur(6px);
+  background: radial-gradient(circle at 50% 42%, #15385c 0%, #071524 75%);
   color: #ffffff;
   text-align: center;
   opacity: 1;
-  transition: opacity 0.45s ease, transform 0.45s ease;
+  transition: opacity 0.55s ease, transform 0.55s ease;
 }
 
 .aguita-intro-overlay.is-leaving {
