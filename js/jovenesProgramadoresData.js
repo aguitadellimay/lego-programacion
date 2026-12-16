@@ -1,7 +1,7 @@
 /**
  * jovenesProgramadoresData.js
  * Contenidos teóricos, simulador real de movimientos en grilla, renderizadores SVG
- * y banco amplio de preguntas por grado (1.º a 5.º) para "DESAFÍO DE JÓVENES PROGRAMADORES".
+ * y banco amplio de preguntas por grado (1.º a 5.º) para "MISIÓN: PROGRAMADORES".
  */
 (function (root) {
   'use strict';

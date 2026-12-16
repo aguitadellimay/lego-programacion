@@ -1,9 +1,9 @@
 /**
  * jovenesProgramadoresModule.js
- * Módulo independiente: "DESAFÍO DE JÓVENES PROGRAMADORES"
+ * Módulo independiente: "MISIÓN: PROGRAMADORES"
  * Identificación del estudiante, Repaso Teórico interactivo (5 temas),
  * Examen de 10 preguntas adaptado a 1.º–5.º grado (máx. 3 intentos, >=80%),
- * registro local de resultados y Certificado imprimible / PDF de PROGRAMADOR NIVEL INICIAL.
+ * registro local de resultados y Certificado imprimible / PDF "¡SOY UN PROGRAMADOR! - NIVEL INICIAL".
  */
 (function (root) {
   'use strict';
@@ -91,6 +91,7 @@
     constructor() {
       this.state = {
         view: 'welcome', // 'welcome' | 'review' | 'exam' | 'result' | 'certificate'
+        welcomeStep: 'intro', // 'intro' (hero con ¡COMENZAR MI MISIÓN!) | 'form' (registro del alumno)
         student: { name: '', grade: '', division: '' },
         formError: '',
         reviewTopicIndex: 0,
@@ -243,6 +244,7 @@
     resetForNewStudent() {
       this.stopReviewAnimation();
       this.state.view = 'welcome';
+      this.state.welcomeStep = 'intro';
       this.state.student = { name: '', grade: '', division: '' };
       this.state.formError = '';
       this.state.attemptsUsed = 0;
@@ -709,9 +711,49 @@
       const st = this.state.student;
       const g = this.getActiveGrade();
       const canShortcutResume = Boolean(st.name && g);
+      const showForm = this.state.welcomeStep === 'form' || Boolean(this.state.formError) || canShortcutResume;
       const records = this.getLocalRecords().filter(r =>
         st.name && r.name && r.name.toLowerCase() === st.name.toLowerCase()
       ).slice(0, 3);
+
+      const missionHeroSvg = `
+        <svg viewBox="0 0 210 150" class="jp-mission-adventure-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="jpPathGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#fbbf24"/>
+            </linearGradient>
+          </defs>
+          <!-- Estrellas y elementos tecnológicos amigables -->
+          <circle cx="24" cy="24" r="3.5" fill="#fde047"/>
+          <circle cx="186" cy="22" r="4" fill="#38bdf8"/>
+          <polygon points="175,44 179,53 189,53 181,59 184,68 175,62 166,68 169,59 161,53 171,53" fill="#fde047" stroke="#f59e0b" stroke-width="1.2"/>
+          <!-- Mini recorrido con bloques -->
+          <rect x="14" y="106" width="38" height="26" rx="7" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8"/>
+          <text x="33" y="123" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="900">▶</text>
+          <rect x="58" y="106" width="54" height="26" rx="7" fill="#0f172a" stroke="#fbbf24" stroke-width="1.8"/>
+          <text x="85" y="122" text-anchor="middle" fill="#fde047" font-size="9.5" font-weight="900">REPETIR</text>
+          <rect x="118" y="106" width="38" height="26" rx="7" fill="#0f172a" stroke="#34d399" stroke-width="1.8"/>
+          <text x="137" y="123" text-anchor="middle" fill="#34d399" font-size="11" font-weight="900">{ }</text>
+          <rect x="162" y="106" width="34" height="26" rx="7" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.8"/>
+          <text x="179" y="123" text-anchor="middle" fill="#b45309" font-size="13">🏆</text>
+          <!-- Bity aventurero alegre -->
+          <line x1="105" y1="12" x2="105" y2="26" stroke="#fde047" stroke-width="3.5" stroke-linecap="round"/>
+          <circle cx="105" cy="11" r="4.5" fill="#fbbf24"/>
+          <path d="M 74 62 Q 52 58 42 42" fill="none" stroke="#bae6fd" stroke-width="6.5" stroke-linecap="round"/>
+          <circle cx="40" cy="40" r="6" fill="#fbbf24"/>
+          <path d="M 136 62 Q 156 54 164 40" fill="none" stroke="#bae6fd" stroke-width="6.5" stroke-linecap="round"/>
+          <circle cx="165" cy="38" r="6" fill="#fbbf24"/>
+          <rect x="75" y="26" width="60" height="48" rx="14" fill="#0284c7" stroke="#fde047" stroke-width="2.5"/>
+          <rect x="83" y="34" width="44" height="22" rx="7" fill="#0f172a"/>
+          <circle cx="95" cy="45" r="4.5" fill="#38bdf8"/>
+          <circle cx="115" cy="45" r="4.5" fill="#38bdf8"/>
+          <path d="M 96 63 Q 105 70 114 63" fill="none" stroke="#fde047" stroke-width="3" stroke-linecap="round"/>
+          <!-- Medallón brillante en el pecho -->
+          <rect x="87" y="75" width="36" height="22" rx="7" fill="#1e40af" stroke="#fbbf24" stroke-width="2"/>
+          <text x="105" y="90" text-anchor="middle" fill="#fde047" font-size="11" font-weight="900">★</text>
+        </svg>
+      `;
 
       return `
         <div class="jp-container">
@@ -721,63 +763,89 @@
             </button>
             <div class="jp-brand-pill">
               <img src="img/logo.png" alt="Agüita del Limay" class="jp-mini-logo" onerror="this.style.display='none'">
-              <span>${this.txt('DESAFÍO DE JÓVENES PROGRAMADORES')}</span>
+              <span>${this.txt('MISIÓN: PROGRAMADORES')}</span>
             </div>
           </div>
 
           <div class="jp-welcome-card">
-            <div class="jp-welcome-hero">
-              <div class="jp-bity-bubble">${renderBityAvatar('happy')}</div>
-              <div>
-                <span class="jp-hero-tag">🎓 ${this.txt('PROGRAMADOR NIVEL INICIAL')}</span>
-                <h1 class="jp-main-title">${this.txt('¡HOLA! ¿ESTÁS LISTO PARA CONVERTIRTE EN PROGRAMADOR?')}</h1>
-                <p class="jp-subtitle">${this.txt('Repasá los conceptos básicos con Bity, rendí tu examen de 10 preguntas y ganá tu certificado de Programador Nivel Inicial.')}</p>
+            <div class="jp-mission-hero">
+              <div class="jp-mission-hero-copy">
+                <span class="jp-hero-tag">🚀 ${this.txt('MISIÓN: PROGRAMADORES')}</span>
+                <h1 class="jp-main-title">${this.txt('¡EL DESAFÍO COMIENZA!')}</h1>
+                <p class="jp-subtitle">${this.txt('Aprendé, resolvé desafíos y ayudá a Bity a completar sus misiones.')}</p>
+                <div class="jp-mission-badges" aria-hidden="true">
+                  <span class="jp-mission-chip">🧩 ${this.txt('Instrucciones y Bloques')}</span>
+                  <span class="jp-mission-chip">🔁 ${this.txt('Repeticiones')}</span>
+                  <span class="jp-mission-chip">🏅 ${this.txt('Certificado al aprobar')}</span>
+                </div>
+                ${!showForm ? `
+                  <div class="jp-welcome-actions jp-intro-cta-wrap">
+                    <button type="button" id="btn-jp-enter-mission" class="jp-btn-gold jp-btn-mission-start">
+                      🚀 ${this.txt('¡COMENZAR MI MISIÓN!')}
+                    </button>
+                    ${this.state.passedEarned && this.state.certificateData ? `
+                      <button type="button" id="btn-jp-open-saved-cert" class="jp-btn-secondary">
+                        🏅 ${this.txt('VER MI CERTIFICADO')}
+                      </button>
+                    ` : ''}
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="jp-mission-hero-art">
+                ${missionHeroSvg}
               </div>
             </div>
 
-            <form id="jp-id-form" class="jp-id-form" novalidate>
-              <div class="jp-form-grid">
-                <div class="jp-field jp-field-wide">
-                  <label for="jp-input-name" class="jp-label">${this.txt('Nombre y apellido')} <span class="jp-req">*</span></label>
-                  <input type="text" id="jp-input-name" class="jp-input" value="${escapeHtml(st.name)}" placeholder="${this.txt('Ej: Sofía Martínez')}" maxlength="70" required>
+            ${showForm ? `
+              <form id="jp-id-form" class="jp-id-form" novalidate>
+                <div class="jp-form-intro-bar">
+                  <strong>🤖 ${this.txt('Completá tus datos para iniciar la misión:')}</strong>
                 </div>
 
-                <div class="jp-field">
-                  <label for="jp-select-grade" class="jp-label">${this.txt('Grado')} <span class="jp-req">*</span></label>
-                  <select id="jp-select-grade" class="jp-select" required>
-                    <option value="">${this.txt('Elegí tu grado...')}</option>
-                    <option value="1" ${st.grade === '1' ? 'selected' : ''}>${g === 1 ? 'PRIMERO' : 'Primero'}</option>
-                    <option value="2" ${st.grade === '2' ? 'selected' : ''}>${g === 1 ? 'SEGUNDO' : 'Segundo'}</option>
-                    <option value="3" ${st.grade === '3' ? 'selected' : ''}>${g === 1 ? 'TERCERO' : 'Tercero'}</option>
-                    <option value="4" ${st.grade === '4' ? 'selected' : ''}>${g === 1 ? 'CUARTO' : 'Cuarto'}</option>
-                    <option value="5" ${st.grade === '5' ? 'selected' : ''}>${g === 1 ? 'QUINTO' : 'Quinto'}</option>
-                  </select>
+                <div class="jp-form-grid">
+                  <div class="jp-field jp-field-wide">
+                    <label for="jp-input-name" class="jp-label">${this.txt('Nombre y apellido')} <span class="jp-req">*</span></label>
+                    <input type="text" id="jp-input-name" class="jp-input" value="${escapeHtml(st.name)}" placeholder="${this.txt('Ej: Sofía Martínez')}" maxlength="70" required>
+                  </div>
+
+                  <div class="jp-field">
+                    <label for="jp-select-grade" class="jp-label">${this.txt('Grado')} <span class="jp-req">*</span></label>
+                    <select id="jp-select-grade" class="jp-select" required>
+                      <option value="">${this.txt('Elegí tu grado...')}</option>
+                      <option value="1" ${st.grade === '1' ? 'selected' : ''}>${g === 1 ? 'PRIMERO' : 'Primero'}</option>
+                      <option value="2" ${st.grade === '2' ? 'selected' : ''}>${g === 1 ? 'SEGUNDO' : 'Segundo'}</option>
+                      <option value="3" ${st.grade === '3' ? 'selected' : ''}>${g === 1 ? 'TERCERO' : 'Tercero'}</option>
+                      <option value="4" ${st.grade === '4' ? 'selected' : ''}>${g === 1 ? 'CUARTO' : 'Cuarto'}</option>
+                      <option value="5" ${st.grade === '5' ? 'selected' : ''}>${g === 1 ? 'QUINTO' : 'Quinto'}</option>
+                    </select>
+                  </div>
+
+                  <div class="jp-field">
+                    <label for="jp-input-division" class="jp-label">${this.txt('División o curso (opcional)')}</label>
+                    <input type="text" id="jp-input-division" class="jp-input" value="${escapeHtml(st.division)}" placeholder="${this.txt('Ej: A, B o C')}" maxlength="12">
+                  </div>
                 </div>
 
-                <div class="jp-field">
-                  <label for="jp-input-division" class="jp-label">${this.txt('División o curso (opcional)')}</label>
-                  <input type="text" id="jp-input-division" class="jp-input" value="${escapeHtml(st.division)}" placeholder="${this.txt('Ej: A, B o C')}" maxlength="12">
-                </div>
-              </div>
+                ${this.state.formError ? `<div class="jp-form-error" role="alert">⚠️ ${escapeHtml(this.state.formError)}</div>` : ''}
 
-              ${this.state.formError ? `<div class="jp-form-error" role="alert">⚠️ ${escapeHtml(this.state.formError)}</div>` : ''}
-
-              <div class="jp-welcome-actions">
-                <button type="submit" id="btn-jp-start-challenge" class="jp-btn-primary">
-                  🚀 ${this.txt('COMENZAR MI DESAFÍO')}
-                </button>
-                ${this.state.passedEarned && this.state.certificateData ? `
-                  <button type="button" id="btn-jp-open-saved-cert" class="jp-btn-gold">
-                    🏅 ${this.txt('VER MI CERTIFICADO')}
+                <div class="jp-welcome-actions">
+                  <button type="submit" id="btn-jp-start-challenge" class="jp-btn-primary">
+                    🚀 ${this.txt('¡COMENZAR MI MISIÓN!')}
                   </button>
-                ` : ''}
-                ${canShortcutResume ? `
-                  <button type="button" id="btn-jp-new-student" class="jp-btn-secondary">
-                    🔄 ${this.txt('Cambiar estudiante')}
-                  </button>
-                ` : ''}
-              </div>
-            </form>
+                  ${this.state.passedEarned && this.state.certificateData ? `
+                    <button type="button" id="btn-jp-open-saved-cert" class="jp-btn-gold">
+                      🏅 ${this.txt('VER MI CERTIFICADO')}
+                    </button>
+                  ` : ''}
+                  ${canShortcutResume ? `
+                    <button type="button" id="btn-jp-new-student" class="jp-btn-secondary">
+                      🔄 ${this.txt('Cambiar estudiante')}
+                    </button>
+                  ` : ''}
+                </div>
+              </form>
+            ` : ''}
 
             ${records.length > 0 ? `
               <div class="jp-local-history">
@@ -1248,7 +1316,7 @@
 
             <p class="jp-result-msg">
               ${passed
-                ? this.txt('Demostraste tus conocimientos sobre instrucciones, algoritmos y repeticiones. ¡Tu certificado de PROGRAMADOR NIVEL INICIAL ya está listo!')
+                ? this.txt('Demostraste tus conocimientos sobre instrucciones, algoritmos y repeticiones en Misión: Programadores. ¡Tu certificado "¡SOY UN PROGRAMADOR!" ya está listo!')
                 : (attemptsLeft > 0
                   ? this.txt(`Podés revisar nuevamente la teoría y probar el intento ${this.state.attemptsUsed + 1} de ${MAX_ATTEMPTS}.`)
                   : this.txt('Utilizaste los 3 intentos de esta sesión. ¡No te desanimes! Podés volver a repasar con Bity todas las veces que quieras para seguir aprendiendo.'))}
@@ -1290,7 +1358,7 @@
       if (!c) return this.renderResultHtml();
       const gradeDisplay = c.gradeName || GRADE_LABELS[c.gradeNum] || `${c.gradeNum}.º`;
       const coursePart = c.division ? ` y curso ${c.division}` : '';
-      const certParagraph = `Se certifica que ${c.studentName} del grado ${gradeDisplay}${coursePart}, ha completado satisfactoriamente el Desafío de Jóvenes Programadores, demostrando conocimientos iniciales sobre instrucciones, algoritmos y repeticiones.`;
+      const certParagraph = `Se certifica que ${c.studentName} del grado ${gradeDisplay}${coursePart}, ha completado satisfactoriamente Misión: Programadores, demostrando conocimientos iniciales sobre instrucciones, algoritmos y repeticiones.`;
       const sigSvg = generateDecorativeSignatureSvg(c.signatureSeed);
 
       return `
@@ -1314,7 +1382,7 @@
                 <img src="img/logo.png" alt="Logo oficial Agüita del Limay" class="jp-cert-logo">
                 <div class="jp-cert-school-info">
                   <span class="jp-cert-platform">${this.txt('PLATAFORMA EDUCATIVA · AGÜITA DEL LIMAY')}</span>
-                  <span class="jp-cert-module-sub">${this.txt('DESAFÍO DE JÓVENES PROGRAMADORES')}</span>
+                  <span class="jp-cert-module-sub">${this.txt('MISIÓN: PROGRAMADORES')}</span>
                 </div>
                 <div class="jp-cert-bity-seal">
                   ${renderBityAvatar('happy')}
@@ -1322,8 +1390,9 @@
               </div>
 
               <div class="jp-cert-body">
-                <div class="jp-cert-ribbon">★ ${this.txt('DIPLOMA DE RECONOCIMIENTO')} ★</div>
-                <h1 class="jp-cert-title">${this.txt('PROGRAMADOR NIVEL INICIAL')}</h1>
+                <div class="jp-cert-ribbon">★ ${this.txt('CERTIFICADO OFICIAL')} ★</div>
+                <h1 class="jp-cert-title">${this.txt('¡SOY UN PROGRAMADOR!')}</h1>
+                <div class="jp-cert-level-subtitle">${this.txt('NIVEL INICIAL')}</div>
                 <span class="jp-cert-granted-lbl">${this.txt('SE OTORGA EL PRESENTE CERTIFICADO A:')}</span>
 
                 <div class="jp-cert-student-name">${escapeHtml(this.txt(c.studentName))}</div>
@@ -1349,7 +1418,7 @@
               <div class="jp-cert-footer">
                 <div class="jp-cert-seal-badge">
                   <span>🤖 ⭐</span>
-                  <small>${this.txt('BITY · NIVEL INICIAL')}</small>
+                  <small>${this.txt('¡SOY UN PROGRAMADOR! · NIVEL INICIAL')}</small>
                 </div>
 
                 <div class="jp-cert-tech-emblem" aria-hidden="true">
@@ -1377,6 +1446,19 @@
     bindWelcomeEvents() {
       const btnHome = document.getElementById('btn-jp-back-home');
       if (btnHome) btnHome.onclick = () => this.exitToHome();
+
+      const btnEnterMission = document.getElementById('btn-jp-enter-mission');
+      if (btnEnterMission) {
+        btnEnterMission.onclick = () => {
+          this.state.welcomeStep = 'form';
+          playSfx('click');
+          this.render();
+          setTimeout(() => {
+            const inp = document.getElementById('jp-input-name');
+            if (inp && typeof inp.focus === 'function') inp.focus();
+          }, 40);
+        };
+      }
 
       const selGrade = document.getElementById('jp-select-grade');
       if (selGrade) {

@@ -1,5 +1,5 @@
 /* ============================================================================
-   DESAFÍO DE JÓVENES PROGRAMADORES — Estilos Principales, Animaciones & Impresión
+   MISIÓN: PROGRAMADORES — Estilos Principales, Animaciones & Impresión
    ============================================================================ */
 
 /* --- 1. Tarjeta Portal en Home (.magic-portals-grid) --- */
@@ -1832,6 +1832,111 @@
   font-size: 0.99rem;
   line-height: 1.5;
   text-align: center;
+}
+
+.jp-mission-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(253, 224, 71, 0.2), transparent 40%),
+    linear-gradient(135deg, #172554 0%, #1d4ed8 55%, #0284c7 100%);
+  color: #ffffff;
+  padding: 26px 28px;
+  border-radius: 22px;
+  border: 2.5px solid #fbbf24;
+  box-shadow: 0 12px 28px rgba(30, 58, 138, 0.28);
+}
+
+.jp-mission-hero-copy {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.jp-mission-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.jp-mission-chip {
+  background: rgba(15, 23, 42, 0.38);
+  border: 1px solid rgba(186, 230, 253, 0.45);
+  color: #f0f9ff;
+  font-weight: 800;
+  font-size: 0.82rem;
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.jp-intro-cta-wrap {
+  margin-top: 18px;
+}
+
+.jp-btn-mission-start {
+  font-size: 1.12rem;
+  padding: 15px 30px;
+  border-radius: 999px;
+}
+
+.jp-mission-hero-art {
+  flex: 0 0 auto;
+  background: rgba(15, 23, 42, 0.34);
+  border: 2px solid rgba(253, 224, 71, 0.6);
+  border-radius: 20px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.jp-mission-adventure-svg {
+  width: 220px;
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.jp-form-intro-bar {
+  background: #eff6ff;
+  border-left: 5px solid #2563eb;
+  color: #1e3a8a;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 0.98rem;
+}
+
+.jp-cert-level-subtitle {
+  display: inline-block;
+  background: #eff6ff;
+  color: #1e40af;
+  border: 2px solid #93c5fd;
+  padding: 4px 18px;
+  border-radius: 999px;
+  font-weight: 900;
+  letter-spacing: 1.6px;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 640px) {
+  .jp-mission-hero {
+    padding: 20px 16px;
+    text-align: center;
+    justify-content: center;
+  }
+  .jp-mission-badges,
+  .jp-intro-cta-wrap {
+    justify-content: center;
+  }
+  .jp-btn-mission-start {
+    width: 100%;
+  }
+  .jp-mission-adventure-svg {
+    width: 185px;
+  }
 }
 
 .jp-cert-tech-emblem {
