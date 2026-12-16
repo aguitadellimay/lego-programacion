@@ -305,9 +305,9 @@ document.addEventListener('DOMContentLoaded', () => {
       onLaunchConfetti: () => {
         launchConfetti();
       },
-      onShowScreen: (screenId) => {
+      onShowScreen: (screenId, navOpts = {}) => {
         const target = document.getElementById(screenId);
-        if (target) showScreen(target);
+        if (target) showScreen(target, navOpts);
       }
     });
 
@@ -437,21 +437,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
-    // Acceso directo y robusto a ALGORITMOS (1.º a 5.º Grado)
-    const algCardEl = document.getElementById('topic-card-algorithms');
-    const btnStartAlgEl = document.getElementById('btn-start-algorithms-topic');
-    const handleOpenAlgorithmsTopic = (e) => {
-      if (e) e.stopPropagation();
-      playClickSound();
-      if (codingManager) {
-        codingManager.startAlgorithmsTopic();
-      } else if (window.algorithmsModule) {
-        const curG = parseInt(localStorage.getItem('lego_current_grade')) || 1;
-        window.algorithmsModule.startClass(curG, 1);
-      }
-    };
-    if (algCardEl) algCardEl.addEventListener('click', handleOpenAlgorithmsTopic);
-    if (btnStartAlgEl) btnStartAlgEl.addEventListener('click', handleOpenAlgorithmsTopic);
+    // Nota: #topic-card-algorithms y #btn-start-algorithms-topic se vinculan dinámicamente en codingManager.renderSyllabus() para evitar ejecuciones duplicadas.
 
     // Volver desde Selección de Grados de Programación a Home
     const btnBackToHomeFromCoding = document.getElementById('btn-back-to-home-from-coding');

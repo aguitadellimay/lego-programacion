@@ -7726,7 +7726,7 @@ class CodingModuleManager {
     } catch (e) {}
     this.hideGiftButtons();
     if (this.onShowScreen) {
-      this.onShowScreen('screen-coding-algorithms');
+      this.onShowScreen('screen-coding-algorithms', { skipHistory: true });
     }
     if (typeof window !== 'undefined' && window.algorithmsModule) {
       window.algorithmsModule.startClass(this.currentGrade, 1);
@@ -7751,7 +7751,7 @@ class CodingModuleManager {
     } catch (e) {}
     this.hideGiftButtons();
     if (this.onShowScreen) {
-      this.onShowScreen('screen-coding-algorithms');
+      this.onShowScreen('screen-coding-algorithms', { skipHistory: true });
     }
     if (typeof window !== 'undefined' && window.algorithmsModule) {
       window.algorithmsModule.currentGrade = this.currentGrade;
@@ -7774,7 +7774,7 @@ class CodingModuleManager {
     } catch (e) {}
     this.hideGiftButtons();
     if (this.onShowScreen) {
-      this.onShowScreen('screen-coding-repeticiones');
+      this.onShowScreen('screen-coding-repeticiones', { skipHistory: true });
     }
     if (typeof window !== 'undefined' && window.repeticionesModule) {
       window.repeticionesModule.openModule(this.currentGrade, 'welcome');
@@ -7837,7 +7837,7 @@ class CodingModuleManager {
   showCodingAppScreen() {
     this.hideGiftButtons();
     if (this.onShowScreen) {
-      this.onShowScreen('screen-coding-topic');
+      this.onShowScreen('screen-coding-topic', { skipHistory: true });
     } else {
       const screens = [
         document.getElementById('screen-home'),
