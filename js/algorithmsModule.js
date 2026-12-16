@@ -1896,6 +1896,15 @@ function shuffleArray(array) {
         this.currentStep = 1;
       }
 
+      if (typeof window !== 'undefined' && typeof window.appSyncHistory === 'function') {
+        window.appSyncHistory(`#programacion/grado-${this.currentGrade}/algoritmos/clase-${parseInt(classNum, 10) || 1}`, {
+          screenId: 'screen-coding-algorithms',
+          grade: this.currentGrade,
+          subView: 'class1',
+          classNum: parseInt(classNum, 10) || 1
+        });
+      }
+
       this.render();
       if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
         window.scrollTo(0, 0);
@@ -2103,6 +2112,17 @@ function shuffleArray(array) {
         this.loadExerciseMap(mapIndex || 0, false);
       } else {
         this.exViewMode = 'grade_select';
+      }
+
+      if (typeof window !== 'undefined' && typeof window.appSyncHistory === 'function') {
+        const g = this.exGrade || this.currentGrade || 1;
+        const m = mapIndex || 0;
+        window.appSyncHistory(`#programacion/grado-${g}/algoritmos/ej-${m + 1}`, {
+          screenId: 'screen-coding-algorithms',
+          grade: g,
+          subView: 'exercises',
+          exIdx: m
+        });
       }
 
       this.render();

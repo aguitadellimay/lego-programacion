@@ -1473,6 +1473,7 @@
         this.loadPruebaConsigna(false);
       }
       this.render();
+      this.syncRouteHistory();
       if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
         window.scrollTo(0, 0);
       }
@@ -1500,6 +1501,7 @@
         this.loadArenaExercise(this.currentArenaIdx, false);
       }
       this.render();
+      this.syncRouteHistory();
       if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
         window.scrollTo(0, 0);
       }
@@ -1519,6 +1521,7 @@
 
       if (shouldRender) {
         this.render();
+        this.syncRouteHistory();
       }
     }
 
@@ -1569,6 +1572,7 @@
         this.loadExercise(0, false);
       }
       this.render();
+      this.syncRouteHistory();
       if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
         window.scrollTo(0, 0);
       }
@@ -1604,9 +1608,31 @@
         this.loadPruebaConsigna(false);
       }
       this.render();
+      this.syncRouteHistory();
       if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
         window.scrollTo(0, 0);
       }
+    }
+
+    syncRouteHistory() {
+      if (typeof window === 'undefined' || typeof window.appSyncHistory !== 'function') return;
+      const g = this.currentGrade || 1;
+      const v = this.currentView || 'welcome';
+      let suffix = v;
+      let extraIdx = null;
+      if (v === 'exercises') {
+        extraIdx = this.currentExerciseIdx || 0;
+        suffix = `exercises/ej-${extraIdx + 1}`;
+      } else if (v === 'arena_play') {
+        extraIdx = this.currentArenaIdx || 0;
+        suffix = `arena_play/ej-${extraIdx + 1}`;
+      }
+      window.appSyncHistory(`#programacion/grado-${g}/repeticiones/${suffix}`, {
+        screenId: 'screen-coding-repeticiones',
+        grade: g,
+        subView: v,
+        exIdx: extraIdx
+      });
     }
 
     handleBackButton() {
@@ -1735,6 +1761,7 @@
 
       if (shouldRender) {
         this.render();
+        this.syncRouteHistory();
       }
     }
 

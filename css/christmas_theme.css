@@ -155,6 +155,34 @@ body {
   background: #ffffff !important;
   border: 2.5px solid var(--xmas-gold-bright) !important;
   box-shadow: 0 0 14px rgba(248, 178, 41, 0.5) !important;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.brand-wrapper[role="button"] {
+  cursor: pointer;
+  border-radius: 16px;
+  padding: 4px 10px 4px 4px;
+  transition: transform 0.18s ease, background-color 0.18s ease;
+  touch-action: manipulation;
+  min-height: 44px;
+}
+
+.brand-wrapper[role="button"]:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.brand-wrapper[role="button"]:hover .school-logo-badge {
+  transform: scale(1.06);
+  box-shadow: 0 0 22px rgba(255, 215, 0, 0.85) !important;
+}
+
+.brand-wrapper[role="button"]:active .school-logo-badge {
+  transform: scale(0.97);
+}
+
+.brand-wrapper[role="button"]:focus-visible {
+  outline: 2.5px solid #fde047;
+  outline-offset: 3px;
 }
 
 .brand-title {
@@ -2554,5 +2582,210 @@ body {
   .bity-xmas-react-santa {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* --------------------------------------------------------
+   12. ANIMACIÓN DE BIENVENIDA INICIAL (~2.4s, 1 VEZ POR SESIÓN)
+   -------------------------------------------------------- */
+.aguita-intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 42%, rgba(21, 56, 92, 0.96) 0%, rgba(7, 21, 36, 0.97) 75%);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  text-align: center;
+  opacity: 1;
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.aguita-intro-overlay.is-leaving {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+
+.aguita-intro-stage {
+  position: relative;
+  width: 268px;
+  height: 268px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aguita-intro-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px dashed rgba(253, 224, 71, 0.42);
+  animation: aguitaOrbitSpin 6.5s linear infinite;
+}
+
+.aguita-intro-orbit-item {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 2px solid #38bdf8;
+  color: #fde047;
+  font-weight: 900;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  top: 50%;
+  left: 50%;
+  margin: -19px 0 0 -19px;
+}
+
+.aguita-intro-orbit-item.orb-1 { transform: rotate(0deg) translate(122px) rotate(0deg); border-color: #fbbf24; }
+.aguita-intro-orbit-item.orb-2 { transform: rotate(60deg) translate(122px) rotate(-60deg); font-size: 0.62rem; letter-spacing: 0.2px; }
+.aguita-intro-orbit-item.orb-3 { transform: rotate(120deg) translate(122px) rotate(-120deg); border-color: #34d399; }
+.aguita-intro-orbit-item.orb-4 { transform: rotate(180deg) translate(122px) rotate(-180deg); border-color: #f472b6; }
+.aguita-intro-orbit-item.orb-5 { transform: rotate(240deg) translate(122px) rotate(-240deg); border-color: #fde047; }
+.aguita-intro-orbit-item.orb-6 { transform: rotate(300deg) translate(122px) rotate(-300deg); font-size: 0.85rem; }
+
+.aguita-intro-logo-wrap {
+  position: relative;
+  z-index: 3;
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 4px solid #ffd700;
+  padding: 12px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 36px rgba(255, 215, 0, 0.55), 0 10px 26px rgba(0, 0, 0, 0.55);
+  animation: aguitaLogoPop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.aguita-intro-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.aguita-intro-logo-fallback {
+  display: none;
+  font-size: 2.8rem;
+}
+
+.aguita-intro-bity {
+  position: absolute;
+  right: -10px;
+  bottom: 24px;
+  z-index: 4;
+  width: 68px;
+  height: 68px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 2.5px solid #38bdf8;
+  border-radius: 18px;
+  padding: 5px;
+  box-sizing: border-box;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  animation: aguitaBityWave 1s ease-in-out infinite alternate;
+}
+
+.aguita-intro-bity svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.aguita-intro-caption {
+  margin-top: 22px;
+  animation: aguitaCaptionFade 0.6s ease 0.15s both;
+}
+
+.aguita-intro-brand {
+  font-size: clamp(1.25rem, 3vw, 1.85rem);
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(255, 215, 0, 0.45);
+}
+
+.aguita-intro-sub {
+  margin-top: 6px;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #bae6fd;
+}
+
+@keyframes aguitaOrbitSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes aguitaLogoPop {
+  0% { opacity: 0; transform: scale(0.55); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes aguitaBityWave {
+  0% { transform: translateY(0) rotate(-4deg); }
+  100% { transform: translateY(-7px) rotate(5deg); }
+}
+
+@keyframes aguitaCaptionFade {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 520px) {
+  .aguita-intro-stage {
+    width: 220px;
+    height: 220px;
+  }
+  .aguita-intro-orbit-item {
+    width: 32px;
+    height: 32px;
+    margin: -16px 0 0 -16px;
+    font-size: 0.8rem;
+  }
+  .aguita-intro-orbit-item.orb-1 { transform: rotate(0deg) translate(98px) rotate(0deg); }
+  .aguita-intro-orbit-item.orb-2 { transform: rotate(60deg) translate(98px) rotate(-60deg); }
+  .aguita-intro-orbit-item.orb-3 { transform: rotate(120deg) translate(98px) rotate(-120deg); }
+  .aguita-intro-orbit-item.orb-4 { transform: rotate(180deg) translate(98px) rotate(-180deg); }
+  .aguita-intro-orbit-item.orb-5 { transform: rotate(240deg) translate(98px) rotate(-240deg); }
+  .aguita-intro-orbit-item.orb-6 { transform: rotate(300deg) translate(98px) rotate(-300deg); }
+  .aguita-intro-logo-wrap {
+    width: 98px;
+    height: 98px;
+  }
+  .aguita-intro-bity {
+    width: 54px;
+    height: 54px;
+    right: -4px;
+    bottom: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aguita-intro-ring,
+  .aguita-intro-logo-wrap,
+  .aguita-intro-bity,
+  .aguita-intro-caption {
+    animation: none !important;
+  }
+}
+
+@media print {
+  .aguita-intro-overlay {
+    display: none !important;
+    visibility: hidden !important;
   }
 }

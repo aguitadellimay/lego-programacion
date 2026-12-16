@@ -8852,6 +8852,17 @@ class CodingModuleManager {
   renderCurrentActivity() {
     this.cleanupCurrentActivity();
     this.updateHud();
+    if (typeof window !== 'undefined' && typeof window.appSyncHistory === 'function') {
+      const g = this.currentGrade || 1;
+      const t = this.currentTopic || 'instructions';
+      const idx = this.currentActivityIndex || 0;
+      window.appSyncHistory(`#programacion/grado-${g}/${t}/ej-${idx + 1}`, {
+        screenId: 'screen-coding-topic',
+        grade: g,
+        topic: t,
+        activityIdx: idx
+      });
+    }
 
     const acts = this.getCurrentTopicActivities();
     const act = acts[this.currentActivityIndex];

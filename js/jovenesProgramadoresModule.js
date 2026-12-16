@@ -235,7 +235,9 @@
     exitToHome() {
       this.stopReviewAnimation();
       playSfx('click');
-      if (typeof root.appShowScreen === 'function') {
+      if (typeof root.appNavigateHome === 'function') {
+        root.appNavigateHome();
+      } else if (typeof root.appShowScreen === 'function') {
         const home = document.getElementById('screen-home');
         if (home) root.appShowScreen(home);
       }
@@ -705,6 +707,19 @@
       if (root.magicSantaManager && typeof root.magicSantaManager.updateDecorationContext === 'function') {
         root.magicSantaManager.updateDecorationContext();
       }
+
+      if (typeof root.appSyncHistory === 'function') {
+        const sc = document.getElementById('screen-jovenes-programadores');
+        if (sc && sc.classList && sc.classList.contains('active')) {
+          const stepKey = this.state.view === 'welcome' && (this.state.welcomeStep === 'form' || Boolean(this.state.formError) || Boolean(this.state.student.name && this.getActiveGrade()))
+            ? 'registro'
+            : (this.state.view || 'welcome');
+          root.appSyncHistory(`#mision-programadores/${stepKey}`, {
+            screenId: 'screen-jovenes-programadores',
+            subView: stepKey
+          });
+        }
+      }
     }
 
     renderWelcomeHtml() {
@@ -761,7 +776,7 @@
             <button type="button" class="jp-btn-back" id="btn-jp-back-home">
               ⬅️ ${this.txt('Volver al Menú Principal')}
             </button>
-            <div class="jp-brand-pill">
+            <div class="jp-brand-pill" id="jp-welcome-logo-home" role="button" tabindex="0" title="${this.txt('Volver al inicio — Agüita del Limay')}">
               <img src="img/logo.png" alt="Agüita del Limay" class="jp-mini-logo" onerror="this.style.display='none'">
               <span>${this.txt('MISIÓN: PROGRAMADORES')}</span>
             </div>
@@ -1004,7 +1019,7 @@
             <button type="button" class="jp-btn-back" id="btn-jp-review-home">
               ⬅️ ${this.txt('Volver al Menú Principal')}
             </button>
-            <div class="jp-brand-pill">
+            <div class="jp-brand-pill" id="jp-review-logo-home" role="button" tabindex="0" title="${this.txt('Volver al inicio — Agüita del Limay')}">
               <img src="img/logo.png" alt="Agüita del Limay" class="jp-mini-logo" onerror="this.style.display='none'">
               <span>${this.txt('MISIÓN: PROGRAMADORES')}</span>
             </div>
@@ -1383,7 +1398,7 @@
               <div class="jp-cert-corner jp-cert-corner-tr" aria-hidden="true">★ &lt;/&gt;</div>
 
               <div class="jp-cert-header">
-                <img src="img/logo.png" alt="Logo oficial Agüita del Limay" class="jp-cert-logo">
+                <img src="img/logo.png" alt="Logo oficial Agüita del Limay" class="jp-cert-logo" id="jp-cert-logo-home" role="button" tabindex="0" title="${this.txt('Volver al inicio — Agüita del Limay')}">
                 <div class="jp-cert-school-info">
                   <span class="jp-cert-platform">${this.txt('PLATAFORMA EDUCATIVA · AGÜITA DEL LIMAY')}</span>
                   <span class="jp-cert-module-sub">${this.txt('MISIÓN: PROGRAMADORES')}</span>
@@ -1450,6 +1465,11 @@
     bindWelcomeEvents() {
       const btnHome = document.getElementById('btn-jp-back-home');
       if (btnHome) btnHome.onclick = () => this.exitToHome();
+      const pillHome = document.getElementById('jp-welcome-logo-home');
+      if (pillHome) {
+        pillHome.onclick = () => this.exitToHome();
+        pillHome.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.exitToHome(); } };
+      }
 
       const btnEnterMission = document.getElementById('btn-jp-enter-mission');
       if (btnEnterMission) {
@@ -1498,6 +1518,11 @@
     bindReviewEvents() {
       const btnHome = document.getElementById('btn-jp-review-home');
       if (btnHome) btnHome.onclick = () => this.exitToHome();
+      const pillHome = document.getElementById('jp-review-logo-home');
+      if (pillHome) {
+        pillHome.onclick = () => this.exitToHome();
+        pillHome.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.exitToHome(); } };
+      }
 
       document.querySelectorAll('.jp-topic-tab').forEach(btn => {
         btn.onclick = () => {
@@ -1740,6 +1765,11 @@
 
       const btnHome = document.getElementById('btn-jp-cert-back-home');
       if (btnHome) btnHome.onclick = () => this.exitToHome();
+      const certLogoHome = document.getElementById('jp-cert-logo-home');
+      if (certLogoHome) {
+        certLogoHome.onclick = () => this.exitToHome();
+        certLogoHome.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.exitToHome(); } };
+      }
     }
   }
 

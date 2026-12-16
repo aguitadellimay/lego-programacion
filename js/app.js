@@ -103,6 +103,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Inicializar el gestor de Programación
     let codingManager;
+    let _isRestoringHistory = false;
+    let _lastHistoryHash = '';
+    window.appIsRestoringHistory = false;
+
     const allScreens = [
       screenHome, screenGrades, screenGame, screenEditor,
       screenCodingGrades, screenCodingSyllabus, screenCodingTopic,
@@ -110,7 +114,75 @@ document.addEventListener('DOMContentLoaded', () => {
       screenCodingRepeticiones, screenArenaBity, screenJovenesProgramadores
     ];
 
-    const showScreen = (targetScreen) => {
+    const appSyncHistory = (hash, stateObj = {}, opts = {}) => {
+      if (typeof window === 'undefined' || !window.history) return;
+      const normalized = hash.startsWith('#') ? hash : `#${hash}`;
+      if (_isRestoringHistory || opts.skipHistory) {
+        _lastHistoryHash = normalized;
+        return;
+      }
+      if (!opts.replace && normalized === _lastHistoryHash) return;
+      _lastHistoryHash = normalized;
+      const fullState = { ...stateObj, hash: normalized };
+      const targetUrl = `${window.location.pathname}${window.location.search}${normalized}`;
+      try {
+        if (opts.replace && window.history.replaceState) {
+          window.history.replaceState(fullState, '', targetUrl);
+        } else if (window.history.pushState) {
+          window.history.pushState(fullState, '', targetUrl);
+        } else {
+          window.location.hash = normalized;
+        }
+      } catch (e) {}
+    };
+    window.appSyncHistory = appSyncHistory;
+
+    const buildDefaultRouteForScreen = (targetScreen) => {
+      if (!targetScreen || targetScreen === screenHome) {
+        return { hash: '#inicio', state: { screenId: 'screen-home' } };
+      }
+      if (targetScreen === screenCodingGrades) {
+        return { hash: '#programacion', state: { screenId: 'screen-coding-grades' } };
+      }
+      if (targetScreen === screenCodingSyllabus) {
+        const g = (codingManager && codingManager.currentGrade) || parseInt(localStorage.getItem('lego_current_grade'), 10) || 1;
+        return { hash: `#programacion/grado-${g}`, state: { screenId: 'screen-coding-syllabus', grade: g } };
+      }
+      if (targetScreen === screenCodingTopic) {
+        const g = (codingManager && codingManager.currentGrade) || 1;
+        const t = (codingManager && codingManager.currentTopic) || 'instructions';
+        const idx = (codingManager && codingManager.currentActivityIndex) || 0;
+        return { hash: `#programacion/grado-${g}/${t}/ej-${idx + 1}`, state: { screenId: 'screen-coding-topic', grade: g, topic: t, activityIdx: idx } };
+      }
+      if (targetScreen === screenCodingAlgorithms) {
+        const g = (window.algorithmsModule && window.algorithmsModule.currentGrade) || (codingManager && codingManager.currentGrade) || 1;
+        return { hash: `#programacion/grado-${g}/algoritmos`, state: { screenId: 'screen-coding-algorithms', grade: g, subView: 'class1' } };
+      }
+      if (targetScreen === screenCodingRepeticiones) {
+        const g = (window.repeticionesModule && window.repeticionesModule.currentGrade) || 1;
+        const v = (window.repeticionesModule && window.repeticionesModule.currentView) || 'welcome';
+        return { hash: `#programacion/grado-${g}/repeticiones/${v}`, state: { screenId: 'screen-coding-repeticiones', grade: g, subView: v } };
+      }
+      if (targetScreen === screenCodingAdventure) {
+        const g = (codingManager && codingManager.currentGrade) || 1;
+        return { hash: `#aventura-bity/grado-${g}`, state: { screenId: 'screen-coding-adventure', grade: g } };
+      }
+      if (targetScreen === screenBityBlockly) {
+        const g = (codingManager && codingManager.currentGrade) || 1;
+        return { hash: `#bityblockly/grado-${g}`, state: { screenId: 'screen-bityblockly', grade: g } };
+      }
+      if (targetScreen === screenArenaBity) {
+        return { hash: '#arena-bity', state: { screenId: 'screen-arena-bity' } };
+      }
+      if (targetScreen === screenJovenesProgramadores) {
+        const jp = window.jovenesProgramadoresModule;
+        const stepKey = jp && jp.state ? (jp.state.view === 'welcome' && jp.state.welcomeStep === 'form' ? 'registro' : jp.state.view) : 'welcome';
+        return { hash: `#mision-programadores/${stepKey || 'welcome'}`, state: { screenId: 'screen-jovenes-programadores', subView: stepKey || 'welcome' } };
+      }
+      return { hash: `#${targetScreen.id}`, state: { screenId: targetScreen.id } };
+    };
+
+    const showScreen = (targetScreen, navOpts = {}) => {
       // Bloqueo de acceso en la web a "JUGAR Y APRENDER" y "ARMAR MI REGALO FAMILIAR" (NO DISPONIBLE)
       const permanentlyBlockedIds = ['screen-grades', 'screen-game', 'screen-editor'];
       if (targetScreen && permanentlyBlockedIds.includes(targetScreen.id)) {
@@ -182,8 +254,40 @@ document.addEventListener('DOMContentLoaded', () => {
       if (printBtn) printBtn.style.setProperty('display', isEditor ? 'flex' : 'none', 'important');
       if (exportBtn) exportBtn.style.setProperty('display', isEditor ? 'flex' : 'none', 'important');
       if (homeFromEditor) homeFromEditor.style.setProperty('display', isEditor ? 'inline-flex' : 'none', 'important');
+
+      if (!navOpts.skipHistory && targetScreen) {
+        const def = buildDefaultRouteForScreen(targetScreen);
+        appSyncHistory(def.hash, def.state, navOpts);
+      }
     };
     window.appShowScreen = showScreen;
+
+    const appNavigateHome = () => {
+      if (codingManager && typeof codingManager.cleanupCurrentActivity === 'function') {
+        codingManager.cleanupCurrentActivity();
+      }
+      if (window.repeticionesModule && typeof window.repeticionesModule.stopExecution === 'function') {
+        window.repeticionesModule.stopExecution();
+      }
+      if (window.jovenesProgramadoresModule && typeof window.jovenesProgramadoresModule.stopReviewAnimation === 'function') {
+        window.jovenesProgramadoresModule.stopReviewAnimation();
+      }
+      if (typeof game !== 'undefined' && game.stop) {
+        game.stop();
+      }
+      if (screenArenaBity && screenArenaBity.classList.contains('active') && window.arenaBityModule && typeof window.arenaBityModule.exitToHome === 'function') {
+        window.arenaBityModule.exitToHome();
+        return;
+      }
+      showScreen(screenHome);
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      if (typeof playClickSound === 'function') {
+        try { playClickSound(); } catch (e) {}
+      }
+    };
+    window.appNavigateHome = appNavigateHome;
 
     codingManager = new CodingModuleManager({
       onPlaySound: (type) => {
@@ -234,7 +338,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {}
 
     if (!sessionRestored) {
-      showScreen(screenHome);
+      showScreen(screenHome, { replace: true, skipHistory: true });
     }
 
     // Inicializar el motor del juego matemático con diferenciación de grados y clima
@@ -476,33 +580,277 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    // Control de rutas directas para evitar acceso pegando URLs o hashes en el navegador
-    const enforceWebAccessRestrictions = () => {
-      if (typeof window === 'undefined') return;
-      const hash = (window.location.hash || '').replace('#', '').toLowerCase();
-      const blockedRoutes = ['play', 'editor', 'screen-grades', 'screen-game', 'screen-editor', 'jugar', 'regalo', 'taller'];
-      if (blockedRoutes.some(r => hash.includes(r))) {
-        if (window.history && window.history.replaceState) {
-          window.history.replaceState(null, '', window.location.pathname);
+    // Vincular logo de Agüita del Limay como botón directo al inicio desde cualquier pantalla
+    const btnLogoHome = document.getElementById('btn-logo-home');
+    if (btnLogoHome) {
+      btnLogoHome.addEventListener('click', (e) => {
+        e.preventDefault();
+        appNavigateHome();
+      });
+      btnLogoHome.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          appNavigateHome();
+        }
+      });
+    }
+
+    // Restauración limpia de estado para botones Atrás / Adelante y URLs directas
+    const applyNavigationState = (state, opts = {}) => {
+      if (!state || !state.screenId) {
+        showScreen(screenHome, { skipHistory: true });
+        return;
+      }
+      const prevRestoring = _isRestoringHistory;
+      _isRestoringHistory = opts.replace ? false : true;
+      window.appIsRestoringHistory = _isRestoringHistory;
+      try {
+        const sid = state.screenId;
+        const g = parseInt(state.grade, 10) || parseInt(localStorage.getItem('lego_current_grade'), 10) || 1;
+        if (codingManager && typeof codingManager.cleanupCurrentActivity === 'function') {
+          codingManager.cleanupCurrentActivity();
+        }
+        if (window.repeticionesModule && typeof window.repeticionesModule.stopExecution === 'function') {
+          window.repeticionesModule.stopExecution();
+        }
+        if (window.jovenesProgramadoresModule && typeof window.jovenesProgramadoresModule.stopReviewAnimation === 'function') {
+          window.jovenesProgramadoresModule.stopReviewAnimation();
+        }
+
+        if (sid === 'screen-home') {
+          showScreen(screenHome, { skipHistory: !opts.replace, replace: opts.replace });
+        } else if (sid === 'screen-coding-grades') {
+          showScreen(screenCodingGrades, { skipHistory: !opts.replace, replace: opts.replace });
+        } else if (sid === 'screen-coding-syllabus' && codingManager) {
+          codingManager.currentGrade = g;
+          try { localStorage.setItem('lego_current_grade', String(g)); } catch (e) {}
+          codingManager.renderSyllabus();
+        } else if (sid === 'screen-coding-topic' && codingManager) {
+          codingManager.currentGrade = g;
+          codingManager.currentTopic = state.topic || 'instructions';
+          codingManager.currentActivityIndex = Math.max(0, parseInt(state.activityIdx, 10) || 0);
+          codingManager.showCodingAppScreen();
+          codingManager.renderCurrentActivity();
+        } else if (sid === 'screen-coding-algorithms') {
+          if (codingManager) codingManager.currentGrade = g;
+          showScreen(screenCodingAlgorithms, { skipHistory: true });
+          if (window.algorithmsModule) {
+            if (state.subView === 'exercises') {
+              window.algorithmsModule.openBlockExercises(g, state.exIdx || 0);
+            } else {
+              window.algorithmsModule.startClass(g, state.classNum || 1);
+            }
+          }
+        } else if (sid === 'screen-coding-repeticiones' && window.repeticionesModule) {
+          const v = state.subView || 'welcome';
+          window.repeticionesModule.openModule(g, v);
+          if (v === 'exercises' && typeof state.exIdx === 'number') {
+            window.repeticionesModule.loadExercise(state.exIdx, true);
+          } else if (v === 'arena_play' && typeof state.exIdx === 'number') {
+            window.repeticionesModule.loadArenaExercise(state.exIdx, true);
+          }
+        } else if (sid === 'screen-coding-adventure' && codingManager) {
+          codingManager.currentGrade = g;
+          codingManager.startPlatformerAdventure({ returnTo: 'home' });
+        } else if (sid === 'screen-bityblockly' && codingManager) {
+          codingManager.startBityBlockly({ grade: g, showCover: true, returnTo: 'home' });
+        } else if (sid === 'screen-arena-bity' && window.arenaBityModule) {
+          window.arenaBityModule.openModule();
+        } else if (sid === 'screen-jovenes-programadores' && window.jovenesProgramadoresModule) {
+          const jp = window.jovenesProgramadoresModule;
+          const sv = state.subView || 'welcome';
+          if (sv === 'registro') {
+            jp.state.welcomeStep = 'form';
+            jp.openModule('welcome');
+          } else if (sv === 'review' && jp.state.student && jp.state.student.name && jp.getActiveGrade()) {
+            jp.openModule('review');
+          } else if (sv === 'exam' && Array.isArray(jp.state.questions) && jp.state.questions.length > 0) {
+            jp.openModule('exam');
+          } else if (sv === 'result' && jp.state.questions && jp.state.questions.length > 0) {
+            jp.openModule('result');
+          } else if (sv === 'certificate' && jp.state.passedEarned && jp.state.certificateData) {
+            jp.openModule('certificate');
+          } else {
+            jp.state.welcomeStep = 'intro';
+            jp.openModule('welcome');
+          }
         } else {
-          window.location.hash = '';
+          const fallbackEl = document.getElementById(sid);
+          showScreen(fallbackEl || screenHome, { skipHistory: !opts.replace, replace: opts.replace });
         }
-        showScreen(screenHome);
-      } else if (hash === 'algoritmos' || hash === 'screen-coding-algorithms') {
-        const savedG = parseInt(localStorage.getItem('lego_current_grade')) || 1;
-        if (codingManager) {
-          codingManager.currentGrade = savedG;
-          codingManager.startAlgorithmsTopic();
-        } else if (window.algorithmsModule) {
-          window.algorithmsModule.startClass(savedG, 1);
-        }
+      } finally {
+        _isRestoringHistory = prevRestoring;
+        window.appIsRestoringHistory = _isRestoringHistory;
       }
     };
+
+    const resolveRouteFromHash = (rawHash, opts = {}) => {
+      if (typeof window === 'undefined') return false;
+      const hashClean = String(rawHash || '').replace(/^#/, '').trim().toLowerCase();
+      const blockedRoutes = ['play', 'editor', 'screen-grades', 'screen-game', 'screen-editor', 'jugar', 'regalo', 'taller'];
+      if (blockedRoutes.some(r => hashClean.includes(r))) {
+        appSyncHistory('#inicio', { screenId: 'screen-home' }, { replace: true });
+        showScreen(screenHome, { skipHistory: true });
+        if (hashClean) showDisabledModuleNotice(hashClean.includes('editor') || hashClean.includes('regalo') || hashClean.includes('taller') ? 'Armar mi regalo familiar' : 'Jugar y aprender');
+        return true;
+      }
+
+      if (!hashClean || hashClean === 'inicio') {
+        if (!opts.skipIfEmpty) {
+          applyNavigationState({ screenId: 'screen-home' }, { replace: opts.replace });
+        }
+        return false;
+      }
+
+      const parts = hashClean.split('/').filter(Boolean);
+      const parseGradePart = (str) => {
+        const m = String(str || '').match(/^grado-(\d)$/);
+        return m ? Math.max(1, Math.min(5, parseInt(m[1], 10))) : null;
+      };
+      const savedG = parseInt(localStorage.getItem('lego_current_grade'), 10) || 1;
+      let targetState = null;
+
+      if (parts[0] === 'programacion') {
+        const g = parseGradePart(parts[1]) || savedG;
+        if (parts.length === 1) {
+          targetState = { screenId: 'screen-coding-grades' };
+        } else if (parts[1] && parts[1].startsWith('grado-') && parts.length === 2) {
+          targetState = { screenId: 'screen-coding-syllabus', grade: g };
+        } else if (parts[2] === 'algoritmos' || parts[1] === 'algoritmos') {
+          const sub = parts[3] && parts[3].startsWith('ej-') ? 'exercises' : 'class1';
+          const exNum = sub === 'exercises' ? (parseInt(parts[3].replace('ej-', ''), 10) || 1) - 1 : 0;
+          targetState = { screenId: 'screen-coding-algorithms', grade: g, subView: sub, exIdx: exNum };
+        } else if (parts[2] === 'repeticiones' || parts[1] === 'repeticiones') {
+          const v = parts[3] || 'welcome';
+          const exIdx = parts[4] && parts[4].startsWith('ej-') ? (parseInt(parts[4].replace('ej-', ''), 10) || 1) - 1 : null;
+          targetState = { screenId: 'screen-coding-repeticiones', grade: g, subView: v, exIdx };
+        } else if (parts[2]) {
+          const actIdx = parts[3] && parts[3].startsWith('ej-') ? (parseInt(parts[3].replace('ej-', ''), 10) || 1) - 1 : 0;
+          targetState = { screenId: 'screen-coding-topic', grade: g, topic: parts[2], activityIdx: actIdx };
+        }
+      } else if (parts[0] === 'algoritmos' || hashClean === 'screen-coding-algorithms') {
+        targetState = { screenId: 'screen-coding-algorithms', grade: savedG, subView: 'class1' };
+      } else if (parts[0] === 'repeticiones' || hashClean === 'screen-coding-repeticiones') {
+        targetState = { screenId: 'screen-coding-repeticiones', grade: savedG, subView: parts[1] || 'welcome' };
+      } else if (parts[0] === 'aventura-bity' || hashClean === 'screen-coding-adventure') {
+        targetState = { screenId: 'screen-coding-adventure', grade: parseGradePart(parts[1]) || savedG };
+      } else if (parts[0] === 'bityblockly' || hashClean === 'screen-bityblockly') {
+        targetState = { screenId: 'screen-bityblockly', grade: parseGradePart(parts[1]) || 1 };
+      } else if (parts[0] === 'arena-bity' || hashClean === 'screen-arena-bity') {
+        targetState = { screenId: 'screen-arena-bity' };
+      } else if (parts[0] === 'mision-programadores' || hashClean === 'screen-jovenes-programadores') {
+        targetState = { screenId: 'screen-jovenes-programadores', subView: parts[1] || 'welcome' };
+      }
+
+      if (targetState) {
+        _lastHistoryHash = `#${hashClean}`;
+        applyNavigationState(targetState, { replace: opts.replace });
+        if (opts.replace) {
+          appSyncHistory(`#${hashClean}`, targetState, { replace: true });
+        }
+        return true;
+      }
+      return false;
+    };
+
     if (typeof window !== 'undefined' && window.addEventListener) {
-      window.addEventListener('hashchange', enforceWebAccessRestrictions);
-      enforceWebAccessRestrictions();
+      window.addEventListener('popstate', (event) => {
+        if (event && event.state && event.state.screenId) {
+          _lastHistoryHash = event.state.hash || window.location.hash || '#inicio';
+          applyNavigationState(event.state, { replace: false });
+        } else {
+          const h = window.location.hash || '';
+          const handled = resolveRouteFromHash(h, { replace: false, skipIfEmpty: false });
+          if (!handled) {
+            _lastHistoryHash = '#inicio';
+            applyNavigationState({ screenId: 'screen-home' }, { replace: false });
+          }
+        }
+      });
     }
-    window.enforceWebAccessRestrictions = enforceWebAccessRestrictions;
+
+    // Animación de bienvenida inicial (~2.4s, máximo una vez por sesión del navegador)
+    const launchWelcomeIntroAnimation = () => {
+      if (typeof document === 'undefined') return;
+      try {
+        if (sessionStorage.getItem('aguita_intro_shown_v1') === '1') return;
+        sessionStorage.setItem('aguita_intro_shown_v1', '1');
+      } catch (e) {}
+
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const existing = document.getElementById('aguita-intro-overlay');
+      if (existing) existing.remove();
+
+      const overlay = document.createElement('div');
+      overlay.id = 'aguita-intro-overlay';
+      overlay.className = 'aguita-intro-overlay';
+      overlay.setAttribute('role', 'status');
+      overlay.setAttribute('aria-label', 'Bienvenida a Agüita del Limay');
+
+      overlay.innerHTML = `
+        <div class="aguita-intro-stage">
+          <div class="aguita-intro-ring" aria-hidden="true">
+            <span class="aguita-intro-orbit-item orb-1">⬆️</span>
+            <span class="aguita-intro-orbit-item orb-2">REPETIR</span>
+            <span class="aguita-intro-orbit-item orb-3">{ }</span>
+            <span class="aguita-intro-orbit-item orb-4">⚙️</span>
+            <span class="aguita-intro-orbit-item orb-5">⭐</span>
+            <span class="aguita-intro-orbit-item orb-6">➡️</span>
+          </div>
+          <div class="aguita-intro-logo-wrap">
+            <img src="img/logo.png" alt="Logo Agüita del Limay" class="aguita-intro-logo-img"
+              onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-block';">
+            <span class="aguita-intro-logo-fallback" aria-hidden="true">🎓</span>
+          </div>
+          <div class="aguita-intro-bity" aria-hidden="true">
+            <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+              <line x1="50" y1="6" x2="50" y2="20" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="50" cy="6" r="5" fill="#fde047"/>
+              <rect x="20" y="20" width="60" height="52" rx="16" fill="#0284c7" stroke="#bae6fd" stroke-width="3"/>
+              <rect x="28" y="30" width="44" height="24" rx="8" fill="#0f172a"/>
+              <circle cx="40" cy="42" r="5" fill="#38bdf8"/>
+              <circle cx="60" cy="42" r="5" fill="#38bdf8"/>
+              <path d="M 41 61 Q 50 69 59 61" fill="none" stroke="#fde047" stroke-width="3.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+        <div class="aguita-intro-caption">
+          <div class="aguita-intro-brand">Agüita del Limay · Informática Mágica</div>
+          <div class="aguita-intro-sub">¡Aprender, Programar y Crear!</div>
+        </div>
+      `;
+
+      let closed = false;
+      const dismiss = () => {
+        if (closed) return;
+        closed = true;
+        overlay.classList.add('is-leaving');
+        setTimeout(() => {
+          if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        }, 460);
+      };
+
+      overlay.addEventListener('click', dismiss);
+      document.body.appendChild(overlay);
+
+      const totalVisibleMs = reduced ? 600 : 2050;
+      setTimeout(dismiss, totalVisibleMs);
+    };
+
+    // Arranque inicial: comprobar ruta directa (#...), restaurar F5 o mostrar Inicio + Intro única
+    const initialHashHandled = resolveRouteFromHash(window.location.hash, { replace: true, skipIfEmpty: true });
+    if (initialHashHandled) {
+      try { sessionStorage.setItem('aguita_intro_shown_v1', '1'); } catch (e) {}
+    } else if (sessionRestored) {
+      const activeEl = document.querySelector('.screen.active');
+      const def = buildDefaultRouteForScreen(activeEl || screenHome);
+      appSyncHistory(def.hash, def.state, { replace: true });
+      try { sessionStorage.setItem('aguita_intro_shown_v1', '1'); } catch (e) {}
+    } else {
+      appSyncHistory('#inicio', { screenId: 'screen-home' }, { replace: true });
+      launchWelcomeIntroAnimation();
+    }
+    window.enforceWebAccessRestrictions = () => resolveRouteFromHash(window.location.hash, { replace: false, skipIfEmpty: true });
   }
 
   /**
