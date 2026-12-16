@@ -1004,6 +1004,10 @@
             <button type="button" class="jp-btn-back" id="btn-jp-review-home">
               ⬅️ ${this.txt('Volver al Menú Principal')}
             </button>
+            <div class="jp-brand-pill">
+              <img src="img/logo.png" alt="Agüita del Limay" class="jp-mini-logo" onerror="this.style.display='none'">
+              <span>${this.txt('MISIÓN: PROGRAMADORES')}</span>
+            </div>
             <div class="jp-student-chip">
               👤 ${escapeHtml(this.txt(stuLabel))}
             </div>

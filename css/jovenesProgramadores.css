@@ -1577,6 +1577,28 @@
   background: linear-gradient(180deg, #fffbeb 0%, #ffffff 42%);
 }
 
+.jp-result-card .jp-hero-tag {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border: 2px solid #d97706;
+  color: #78350f;
+  font-size: 1.02rem;
+  font-weight: 900;
+  padding: 8px 22px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.18);
+  margin-bottom: 2px;
+}
+
+.jp-result-card.failed .jp-hero-tag {
+  background: linear-gradient(135deg, #fef3c7 0%, #ffedd5 100%);
+  border: 2px solid #f59e0b;
+  color: #1e3a8a;
+  font-size: 1.04rem;
+  font-weight: 900;
+  padding: 9px 22px;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.22);
+}
+
 .jp-result-bity svg {
   width: 105px;
   height: 105px;
